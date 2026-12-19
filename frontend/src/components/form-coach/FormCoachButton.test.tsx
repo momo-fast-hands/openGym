@@ -43,3 +43,27 @@ test('closing gives the focus back to the button', async () => {
   expect(document.querySelector('[role="dialog"]')).toBeNull()
   expect(document.activeElement).toBe(btn)
 })
+
+const unavailable = () => vi.waitFor(() => {
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain("3D view isn't available on this device")
+  expect(document.body.textContent).toContain('Reload openGym')
+}, { timeout: 5000 })
+
+test('a spec that fails to load says the 3D view is unavailable, and Close closes it', async () => {
+  loadFormSpec.mockRejectedValueOnce(new Error('stale chunk'))
+  act(() => root.render(<FormCoachButton ex={{ id: '0314' }} />))
+  await act(async () => { host.querySelector('button')!.click() })
+  await unavailable()
+  act(() => (document.querySelector('[role="dialog"] button[aria-label="Close"]') as HTMLButtonElement).click())
+  expect(document.querySelector('[role="dialog"]')).toBeNull()
+})
+
+test('a viewer that throws shows the unavailable panel instead of taking the app down', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  loadFormSpec.mockResolvedValueOnce({}) // no tempo: the viewer throws while rendering
+  act(() => root.render(<FormCoachButton ex={{ id: '0314' }} />))
+  await act(async () => { host.querySelector('button')!.click() })
+  await unavailable()
+  expect(host.querySelector('button')!.textContent).toContain('3D form') // the sheet is still there
+  vi.mocked(console.error).mockRestore()
+})

@@ -89,3 +89,11 @@ test('Tab from the last control goes round to the first (Close)', () => {
   act(() => { last.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })) })
   expect(document.activeElement).toBe(button('Close'))
 })
+
+test('a lost WebGL context shows the fallback instead of a blank canvas', () => {
+  open()
+  const lost = new Event('webglcontextlost', { cancelable: true })
+  act(() => { document.querySelector('.fc-stage canvas')!.dispatchEvent(lost) })
+  expect(lost.defaultPrevented).toBe(true)
+  expect(document.body.textContent).toContain("3D view isn't available on this device")
+})

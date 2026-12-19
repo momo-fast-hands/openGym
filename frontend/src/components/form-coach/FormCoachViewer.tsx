@@ -158,8 +158,12 @@ export default function FormCoachViewer({ spec, title, onClose }: { spec: FormSp
       renderer.render(scene, camera)
     }
     raf = requestAnimationFrame(frame)
+    // The GPU can drop the context (a reset, or iOS reclaiming it in the background): say so, not a blank canvas.
+    const lost = (e: Event) => { e.preventDefault(); cancelAnimationFrame(raf); setFailed(true) }
+    renderer.domElement.addEventListener('webglcontextlost', lost)
 
     return () => {
+      renderer.domElement.removeEventListener('webglcontextlost', lost) // before our own forceContextLoss below
       cancelAnimationFrame(raf)
       watch.disconnect()
       controls.dispose()
