@@ -3,13 +3,29 @@ import { test, expect, describe } from 'vitest'
 import * as THREE from 'three'
 import { SPECS, hasFormSpec, loadFormSpec } from '../../../components/form-coach/registry.ts'
 import { buildMannequin, applyPose } from '../../../components/form-coach/mannequin.ts'
+import { EQUIPMENT_ANCHORS } from '../../../components/form-coach/equipment.ts'
 import { poseAt } from '../timeline.ts'
 import { MUSCLES } from '../../muscles.ts'
 import { builtinById } from '../../exercises.ts'
 import de from '../../../locales/de.js'
-import type { FormSpec, Phase } from '../types.ts'
+import type { EquipmentKind, FormSpec, Joint, Phase } from '../types.ts'
 
 const ids = Object.keys(SPECS)
+// Machines whose handles sit at one end of the rep, and which pose that is (top = t 0). Pressing
+// machines rest at lockout here; the pulling machines' anchors are the arms-out stretch (bottom).
+const FIXED_HANDLES: Partial<Record<EquipmentKind, 'top' | 'bottom'>> = {
+  'chest-press': 'top', 'shoulder-press': 'top', 'lat-pulldown': 'bottom', 'seated-row': 'bottom', 'reverse-fly-machine': 'bottom',
+}
+type V3 = [number, number, number]
+// World position of each side's joint at the top (t 0) and the bottom (middle of the bottom pause).
+function jointsAt(spec: FormSpec, key: 'top' | 'bottom', joint: 'wrist' | 'ankle'): Record<'L' | 'R', THREE.Vector3> {
+  const m = buildMannequin()
+  applyPose(m, poseAt(spec, key === 'top' ? 0 : spec.tempo.lower + spec.tempo.bottom / 2))
+  m.root.updateMatrixWorld(true)
+  const at = (side: 'L' | 'R') => m.joints[`${joint}${side}` as Joint].getWorldPosition(new THREE.Vector3())
+  return { L: at('L'), R: at('R') }
+}
+const off = (v: THREE.Vector3, target: V3) => v.distanceTo(new THREE.Vector3(...target))
 const specs: FormSpec[] = await Promise.all(ids.map(loadFormSpec))
 
 test('the Monday exercises have a spec', () => {
@@ -41,18 +57,27 @@ describe.each(specs.map(s => [s.id, s] as const))('spec %s', (id, spec) => {
   test('cues and mistakes are in the locale packs (they render through t())', () => {
     for (const s of [...Object.values(spec.cues), ...spec.mistakes]) expect(Object.hasOwn(de, s!), s).toBe(true)
   })
-  test.runIf(spec.hands)('the wrists reach their targets at the top and the bottom (5 cm)', () => {
-    const m = buildMannequin()
-    const at = { top: 0, bottom: spec.tempo.lower + spec.tempo.bottom / 2 }
+  // Regression guard: the spec's own wrist targets (taken from its poses when it was written).
+  test.runIf(spec.hands)('the wrists reach the spec targets at the top and the bottom (5 cm)', () => {
     for (const key of ['top', 'bottom'] as const) {
-      applyPose(m, poseAt(spec, at[key]))
-      m.root.updateMatrixWorld(true)
+      const w = jointsAt(spec, key, 'wrist')
       for (const side of ['L', 'R'] as const) {
         const target = spec.hands![key]?.[side]
-        if (!target) continue
-        const d = m.joints[`wrist${side}`].getWorldPosition(new THREE.Vector3()).distanceTo(new THREE.Vector3(...target))
-        expect(d, `${key} ${side}`).toBeLessThan(0.05)
+        if (target) expect(off(w[side], target), `${key} ${side}`).toBeLessThan(0.05)
       }
     }
+  })
+  // Contact with the equipment, from outside the spec: feet anchors are ankle joints.
+  test.runIf(EQUIPMENT_ANCHORS[spec.equipment].feet)('the ankles stay on the equipment feet anchors (5 cm)', () => {
+    const feet = EQUIPMENT_ANCHORS[spec.equipment].feet!
+    for (const key of ['top', 'bottom'] as const) {
+      const a = jointsAt(spec, key, 'ankle')
+      for (const side of ['L', 'R'] as const) expect(off(a[side], feet[side]), `${key} ${side}`).toBeLessThan(0.05)
+    }
+  })
+  test.runIf(FIXED_HANDLES[spec.equipment])('the wrists start on the machine handle anchors (5 cm)', () => {
+    const key = FIXED_HANDLES[spec.equipment]!, handles = EQUIPMENT_ANCHORS[spec.equipment].handles!
+    const w = jointsAt(spec, key, 'wrist')
+    for (const side of ['L', 'R'] as const) expect(off(w[side], handles[side]), `${key} ${side}`).toBeLessThan(0.05)
   })
 })

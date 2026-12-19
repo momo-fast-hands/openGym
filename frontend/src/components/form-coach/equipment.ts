@@ -12,8 +12,10 @@ import { themeColor } from './mannequin.ts'
 export type { EquipmentKind }
 type V3 = [number, number, number]
 type Pair = { L: V3; R: V3 } // L = lifter's left = +x
-/** Contact points a spec author needs: where the pelvis sits, where hands and feet go at the start
- * of the rep, and cable pulleys (the renderer draws the cable from a pulley to the hand). */
+/** Contact points a spec author needs: where the pelvis joint sits, the ankle joints (feet), and
+ * for machines whose handles rest at one end of the rep, the wrists there (handles; specs.test.ts
+ * FIXED_HANDLES says which pose). Cable handles have no anchor: they follow the hands, and the
+ * renderer draws the cable from each pulley to the hand. */
 export type Anchors = { seat?: V3; handles?: Pair; feet?: Pair; pulleys?: V3[] }
 
 const pair = (x: number, y: number, z: number): Pair => ({ L: [x, y, z], R: [-x, y, z] })
@@ -21,9 +23,9 @@ const pair = (x: number, y: number, z: number): Pair => ({ L: [x, y, z], R: [-x,
 export const EQUIPMENT_ANCHORS: Record<EquipmentKind, Anchors> = {
   'flat-bench': { seat: [0, 0.55, 0], feet: pair(0.25, 0.08, 0.55) },
   'incline-bench': { seat: [0, 0.58, 0.05], feet: pair(0.25, 0.08, 0.6) },
-  'chest-press': { seat: [0, 0.55, 0], handles: pair(0.22, 1.0, 0.35), feet: pair(0.15, 0.08, 0.5) },
-  'cable-stack-dual': { handles: pair(1.1, 1.35, 0.05), pulleys: [[1.15, 1.4, 0], [-1.15, 1.4, 0]] }, // chest-height pulleys (middle fly)
-  'cable-stack-high': { handles: pair(0.1, 1.25, 0.35), pulleys: [[0, 2.0, 0.55]] },
+  'chest-press': { seat: [0, 0.55, 0], handles: pair(0.30, 0.90, 0.46), feet: pair(0.15, 0.08, 0.5) }, // wrists at lockout, lower-chest height
+  'cable-stack-dual': { pulleys: [[1.15, 1.4, 0], [-1.15, 1.4, 0]] }, // chest-height pulleys (middle fly)
+  'cable-stack-high': { pulleys: [[0, 2.0, 0.55]] },
   'cable-stack-low': { handles: pair(0.15, 0.8, 0.25), pulleys: [[0, 0.15, 0.55]] },
   'lat-pulldown': { seat: [0, 0.55, 0], handles: pair(0.38, 1.6, 0.1), feet: pair(0.15, 0.08, 0.45), pulleys: [[0, 2.25, 0.15]] },
   'seated-row': { seat: [0, 0.48, 0], handles: pair(0.08, 0.85, 0.55), feet: pair(0.15, 0.3, 0.75), pulleys: [[0, 0.5, 1.0]] },
@@ -34,7 +36,7 @@ export const EQUIPMENT_ANCHORS: Record<EquipmentKind, Anchors> = {
   'leg-extension': { seat: [0, 0.55, 0], feet: pair(0.1, 0.2, 0.42) },
   'lying-leg-curl': { seat: [0, 0.82, 0], feet: pair(0.1, 0.8, -0.84) },
   'standing-calf': { feet: pair(0.12, 0.12, 0.05) },
-  'shoulder-press': { seat: [0, 0.55, 0], handles: pair(0.28, 1.1, 0.05), feet: pair(0.15, 0.08, 0.45) },
+  'shoulder-press': { seat: [0, 0.55, 0], handles: pair(0.25, 1.58, -0.02), feet: pair(0.15, 0.08, 0.45) }, // wrists at lockout overhead, back on the pad as on the chest press
   'dumbbells': { handles: pair(0.2, 0.8, 0) },
   'ez-bar': { handles: pair(0.15, 0.8, 0.08) },
 }
@@ -110,7 +112,7 @@ export function buildEquipment(kind: EquipmentKind): THREE.Group {
       break
     case 'cable-stack-dual':
       column(1.15, 0, 2.3, 1.4); column(-1.15, 0, 2.3, 1.4); box(2.4, 0.06, 0.1, [0, 2.3, 0])
-      dumbbells(EQUIPMENT_ANCHORS[kind].handles!, false) // D-handle grips on the cable ends
+      dumbbells(pair(1.1, 1.35, 0.05), false) // D-handle grips on the cable ends (moved to the hands by the viewer)
       break
     case 'cable-stack-high':
       column(0, 0.55, 2.2, 2.0); cyl(0.015, 0.3, [0, 0, 0], metal, false, held('held', [0, 1.25, 0.35]))
