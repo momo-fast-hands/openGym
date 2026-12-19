@@ -1,0 +1,46 @@
+/* The 3D form coach (FormCoachViewer.tsx): full screen, above the sheets (#modal-root, z-index 100). */
+.fc{
+  position:fixed;inset:0;z-index:120;display:flex;flex-direction:column;
+  background:var(--bg);color:var(--label);
+  padding:calc(var(--sat, env(safe-area-inset-top)) + 8px) 0 calc(var(--sab, env(safe-area-inset-bottom)) + 10px);
+}
+.fc-top{display:flex;align-items:center;gap:10px;padding:0 16px 8px}
+.fc-title{flex:1;min-width:0;margin:0;font-size:var(--fs-headline, 17px);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fc-stage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none}
+.fc-stage canvas{display:block;width:100%;height:100%}
+/* Clip mode: the exercise's clip, centred. Web builds ship 180 px clips (NOTICE.md): past about twice
+   that they only blur, so the clip stops growing there; the phone apps' packs are sharper. */
+.fc-stage.clip{display:flex;flex-direction:column;align-items:center;gap:10px;padding:4px 16px 8px;touch-action:auto}
+.fc-clip{flex:1 1 0;min-height:0;width:100%;max-width:420px;object-fit:contain;border-radius:16px}
+/* Under the clip, not over it: the breath beside the cue. */
+.fc-stage.clip .fc-live{position:static;display:flex;align-items:center;gap:12px;width:100%;max-width:560px}
+.fc-stage.clip .fc-breath{position:static;flex:none}
+.fc-stage.clip .fc-cue{position:static;flex:1;min-height:3.6em;display:grid;place-items:center}
+.fc-modes{width:max-content}
+.fc-modes button{padding:6px 12px}
+.fc-modes button.on{background:var(--surface);border-radius:7px}
+.fc-map{max-width:300px;margin:0 auto 8px}
+.fc-map .bm-v{max-height:200px}
+.fc-fail{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--label-2)}
+.fc-views{position:absolute;top:6px;inset-inline-end:12px;width:max-content}
+.fc-views button{padding:6px 12px}
+.fc-views button.on{background:var(--surface);border-radius:7px}
+.fc-live{position:absolute;inset:0;pointer-events:none}
+.fc-breath{position:absolute;top:8px;inset-inline-start:14px;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none}
+.fc-breath b{font-size:var(--fs-footnote, 13px);font-weight:600;color:var(--label-2)}
+.fc-ring{width:64px;height:64px;border-radius:50%;border:2px solid var(--sep);display:grid;place-items:center}
+.fc-ring span{width:100%;height:100%;border-radius:50%;background:var(--acc-soft);border:2px solid var(--acc);transition:transform .1s linear}
+.fc-breath.hold .fc-ring span{border-style:dashed}
+.fc-breath.brace .fc-ring span{border-width:5px}
+.fc-cue{position:absolute;inset-inline:16px;bottom:10px;margin:0;padding:8px 12px;border-radius:12px;text-align:center;
+  background:var(--surface);font-weight:600;pointer-events:none}
+.fc-panel{padding:10px 16px 0;max-height:40%;overflow-y:auto;overscroll-behavior:contain}
+.fc-play{display:flex;align-items:center;gap:12px}
+.fc-play input{flex:1;accent-color:var(--acc)}
+.fc-speeds{margin-top:10px}
+.fc-h{margin:14px 0 6px;font-size:var(--fs-subhead, 15px);font-weight:600;color:var(--label-2)}
+.fc-muscles{display:flex;flex-wrap:wrap;gap:6px}
+.fc-mistakes{margin-top:14px}
+.fc-mistakes summary{font-weight:600;cursor:pointer;padding:6px 0}
+.fc-mistakes ul{margin:4px 0 0;padding-inline-start:20px;color:var(--label-2)}
+@media (prefers-reduced-motion: reduce){.fc-ring span{transition:none}}
