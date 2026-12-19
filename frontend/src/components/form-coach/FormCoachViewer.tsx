@@ -70,7 +70,11 @@ export default function FormCoachViewer({ spec, title, onClose }: { spec: FormSp
     const held = (['held', 'heldL', 'heldR', 'heldFeet', 'heldShin'] as const).map(n => [n, kit.getObjectByName(n)] as const).filter(([, o]) => o)
     const pulleys = (EQUIPMENT_ANCHORS[spec.equipment].pulleys ?? []).map(p => new THREE.Vector3(...p))
     const cables = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#b0b0b5' }))
-    cables.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pulleys.length * 6), 3))
+    // One pulley: the cable goes to the bar between the hands, to the left hand if only it holds kit (single-arm
+    // D-handle), or to a rope's knot a little above the hands with a strand on to each hand (heldL and heldR on one pulley).
+    const has = (n: string) => held.some(([k]) => k === n)
+    const leftOnly = has('heldL') && !has('heldR'), rope = pulleys.length === 1 && has('heldR') && !has('held')
+    cables.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array((pulleys.length + (rope ? 2 : 0)) * 6), 3))
     scene.add(cables)
 
     const palmL = new THREE.Vector3(), palmR = new THREE.Vector3(), ankleL = new THREE.Vector3(), ankleR = new THREE.Vector3(), q = new THREE.Quaternion()
@@ -95,9 +99,11 @@ export default function FormCoachViewer({ spec, title, onClose }: { spec: FormSp
       }
       const pos = cables.geometry.getAttribute('position') as THREE.BufferAttribute
       pulleys.forEach((p, i) => {
-        const hand = pulleys.length > 1 ? (p.x > 0 ? palmL : palmR) : palmL.clone().add(palmR).multiplyScalar(0.5)
+        const hand = pulleys.length > 1 ? (p.x > 0 ? palmL : palmR) : leftOnly ? palmL : palmL.clone().add(palmR).multiplyScalar(0.5)
+        if (rope) hand.addScaledVector(p.clone().sub(hand).normalize(), 0.12) // the knot, a short way up the cable
         pos.setXYZ(2 * i, p.x, p.y, p.z)
         pos.setXYZ(2 * i + 1, hand.x, hand.y, hand.z)
+        if (rope) [palmL, palmR].forEach((h, k) => { pos.setXYZ(2 + 2 * k, hand.x, hand.y, hand.z); pos.setXYZ(3 + 2 * k, h.x, h.y, h.z) })
       })
       pos.needsUpdate = true
     }

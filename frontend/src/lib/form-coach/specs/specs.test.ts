@@ -45,6 +45,9 @@ test('the Tuesday exercises have a spec', () => {
 test('the Thursday exercises have a spec', () => {
   for (const id of ['0743', '0739', '0085', '0585', '0586', '0605']) expect(hasFormSpec(id), id).toBe(true)
 })
+test('the Friday exercises have a spec', () => {
+  for (const id of ['0603', '0178', '0602', '0447', '0868', '0201', '0194']) expect(hasFormSpec(id), id).toBe(true)
+})
 // Romanian deadlift: the bar (between the palms) stays over the middle of the foot all the way down and up.
 test('0085: the bar stays over the middle of the foot through the rep (5 cm)', () => {
   const spec = specs.find(s => s.id === '0085')!

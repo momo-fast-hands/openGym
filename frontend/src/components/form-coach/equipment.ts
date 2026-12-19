@@ -2,7 +2,7 @@
 // lifter faces +z, their left is +x, origin on the floor where a standing lifter's feet are).
 // Machines are placed so a lifter whose pelvis is on EQUIPMENT_ANCHORS[kind].seat fits them.
 //
-// Held kit (bars, dumbbells, the benches' dumbbells, machine grips, the high-cable bar, the pulldown bar, the row handle,
+// Held kit (bars, dumbbells, the benches' dumbbells, machine grips, the cable bars, D-handle and rope ends, the pulldown bar, the row handle,
 // the hack squat carriage and the calf machine's shoulder pads) moves with the hands: the moving part is a child named
 // 'held' (or 'heldL' / 'heldR' for dumbbells) whose origin is the grip centre, so the renderer can
 // set its position from the wrists every frame. Its default position is a standing lifter's hang.
@@ -38,7 +38,11 @@ export const EQUIPMENT_ANCHORS: Record<EquipmentKind, Anchors> = {
   'chest-press': { seat: [0, 0.55, 0], handles: pair(0.30, 0.90, 0.46), feet: pair(0.15, 0.08, 0.5) }, // wrists at lockout, lower-chest height
   'cable-stack-dual': { pulleys: [[1.15, 1.4, 0], [-1.15, 1.4, 0]] }, // chest-height pulleys (middle fly)
   'cable-stack-high': { pulleys: [[0, 2.0, 0.55]] },
-  'cable-stack-low': { handles: pair(0.15, 0.8, 0.25), pulleys: [[0, 0.15, 0.55]] },
+  'cable-stack-low': { pulleys: [[0, 0.15, 0.55]] },
+  // Low pulley on the lifter's right (single-arm lateral raise with the left arm): the cable crosses in front of the body.
+  'cable-stack-side': { pulleys: [[-0.55, 0.15, 0.15]] },
+  // Pulley above and behind the lifter (overhead rope extension, facing away from the stack).
+  'cable-stack-rope': { pulleys: [[0, 1.8, -0.6]] },
   'lat-pulldown': { seat: [0, 0.55, 0], handles: pair(0.354, 1.533, 0.007), feet: pair(0.15, 0.08, 0.45), pulleys: [[0, 2.25, 0.15]] }, // wrists at the stretch, arms nearly straight (the shoulders can't shrug here)
   'seated-row': { seat: [0, 0.48, 0], handles: pair(0.079, 0.834, 0.636), feet: pair(0.15, 0.3, 0.75), pulleys: [[0, 0.8, 1.0]] }, // wrists at the stretch, arms straight; pulley at grip height so the cable runs level
   'reverse-fly-machine': { seat: [0, 0.55, 0], handles: pair(0.135, 0.994, 0.666), feet: pair(0.15, 0.08, 0.35) }, // wrists at the stretch, arms in front at shoulder height
@@ -50,7 +54,7 @@ export const EQUIPMENT_ANCHORS: Record<EquipmentKind, Anchors> = {
   'standing-calf': { feet: pair(0.09, 0.156, -0.021) }, // heels down at the stretch; the balls of the feet stay on the block (CALF_BLOCK)
   'shoulder-press': { seat: [0, 0.55, 0], handles: pair(0.25, 1.58, -0.02), feet: pair(0.15, 0.08, 0.45) }, // wrists at lockout overhead, back on the pad as on the chest press
   'dumbbells': { handles: pair(0.2, 0.8, 0) },
-  'ez-bar': { handles: pair(0.15, 0.8, 0.08) },
+  'ez-bar': { handles: pair(0.21, 0.79, 0.1) }, // hands on the outer angled grips, about shoulder width
 }
 
 /** The leg press sled's direction of travel (up the rails), a unit vector. */
@@ -105,11 +109,11 @@ export function buildEquipment(kind: EquipmentKind): THREE.Group {
     cyl(0.04, 0.06, [-0.22, 0.42, 0], metal, false, h) // the pivot, on the knee's axis (lifter's right, clear of the Side view)
   }
   // A dumbbell (or with plates false, a machine grip) per hand: handle along the hand's grip, turned by the viewer with the wrist.
-  const dumbbells = (at: Pair, plates = true) => {
+  const dumbbells = (at: Pair, plates = true, grip = metal) => {
     for (const side of ['L', 'R'] as const) {
       const h = held(`held${side}`, at[side])
       h.rotation.y = Math.PI / 2 // neutral grip, handle along z
-      cyl(plates ? 0.015 : 0.02, 0.14, [0, 0, 0], metal, false, h)
+      cyl(plates ? 0.015 : 0.02, 0.14, [0, 0, 0], grip, false, h)
       if (plates) for (const s of [1, -1]) cyl(0.06, 0.05, [s * 0.1, 0, 0], frame, false, h)
     }
   }
@@ -144,11 +148,22 @@ export function buildEquipment(kind: EquipmentKind): THREE.Group {
       column(1.15, 0, 2.3, 1.4); column(-1.15, 0, 2.3, 1.4); box(2.4, 0.06, 0.1, [0, 2.3, 0])
       dumbbells(pair(1.1, 1.35, 0.05), false) // D-handle grips on the cable ends (moved to the hands by the viewer)
       break
-    case 'cable-stack-high':
-      column(0, 0.55, 2.2, 2.0); cyl(0.015, 0.3, [0, 0, 0], metal, false, held('held', [0, 1.25, 0.35]))
+    case 'cable-stack-high': // a 0.5 m straight bar: room for a shoulder-width grip (cable pushdown) as well as a close one
+      column(0, 0.55, 2.2, 2.0); cyl(0.015, 0.5, [0, 0, 0], metal, false, held('held', [0, 1.25, 0.35]))
       break
-    case 'cable-stack-low':
-      column(0, 0.55, 2.0, 0.15); cyl(0.015, 0.35, [0, 0.8, 0.25], metal)
+    case 'cable-stack-low': // the straight bar on the cable end comes up with the hands (cable curl)
+      column(0, 0.55, 2.0, 0.15); cyl(0.015, 0.5, [0, 0, 0], metal, false, held('held', [0, 0.79, 0.1]))
+      break
+    case 'cable-stack-side': { // one D-handle in the left hand
+      column(-0.55, 0.15, 2.0, 0.15)
+      const h = held('heldL', [0.2, 0.8, 0.1])
+      h.rotation.y = Math.PI / 2
+      cyl(0.02, 0.12, [0, 0, 0], metal, false, h)
+      break
+    }
+    case 'cable-stack-rope': // the rope's two ends, one in each hand (dark, so they read as rope); the viewer draws the strands
+      column(0, -0.6, 2.2, 1.8)
+      dumbbells(pair(0.1, 1.55, 0), false, frame)
       break
     case 'lat-pulldown':
       seat(0.45); box(0.34, 0.08, 0.08, [0, 0.7, 0.25], pad) // knee pad
@@ -228,7 +243,7 @@ export function buildEquipment(kind: EquipmentKind): THREE.Group {
     case 'ez-bar': {
       const h = held('held', [0, 0.8, 0.08])
       bar(1.3, 0.15, h)
-      for (const s of [1, -1]) box(0.12, 0.012, 0.035, [s * 0.15, 0, 0.02], metal, 0, h) // the zigzag grip
+      for (const s of [1, -1]) box(0.12, 0.012, 0.035, [s * 0.21, 0, 0.02], metal, 0, h) // the angled outer grips
       break
     }
     case 'dumbbells':

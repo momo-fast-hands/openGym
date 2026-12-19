@@ -20,6 +20,12 @@ export const SPECS: Record<string, () => Promise<{ default: FormSpec }>> = {
   '0585': () => import('../../lib/form-coach/specs/0585.ts'),
   '0586': () => import('../../lib/form-coach/specs/0586.ts'),
   '0605': () => import('../../lib/form-coach/specs/0605.ts'),
+  '0603': () => import('../../lib/form-coach/specs/0603.ts'),
+  '0178': () => import('../../lib/form-coach/specs/0178.ts'),
+  '0447': () => import('../../lib/form-coach/specs/0447.ts'),
+  '0868': () => import('../../lib/form-coach/specs/0868.ts'),
+  '0201': () => import('../../lib/form-coach/specs/0201.ts'),
+  '0194': () => import('../../lib/form-coach/specs/0194.ts'),
 }
 
 export const hasFormSpec = (id: string): boolean => Object.hasOwn(SPECS, id)
