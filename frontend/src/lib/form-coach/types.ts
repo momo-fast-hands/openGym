@@ -1,0 +1,17 @@
+export type Joint = 'pelvis'|'spine'|'chest'|'neck'|'head'|'shoulderL'|'shoulderR'|'elbowL'|'elbowR'|'wristL'|'wristR'|'hipL'|'hipR'|'kneeL'|'kneeR'|'ankleL'|'ankleR'
+export type Pose = Partial<Record<Joint, [number, number, number]>> & { root?: { y: number; z: number; pitch: number } } // degrees, metres
+export type Phase = 'lower' | 'bottom' | 'lift' | 'top'
+export type Breath = 'inhale' | 'exhale' | 'hold' | 'brace'
+export type EquipmentKind = 'incline-bench'|'flat-bench'|'chest-press'|'cable-stack-dual'|'cable-stack-high'|'cable-stack-low'|'lat-pulldown'|'seated-row'|'reverse-fly-machine'|'hack-squat'|'leg-press-45'|'barbell'|'leg-extension'|'lying-leg-curl'|'standing-calf'|'shoulder-press'|'dumbbells'|'ez-bar'
+export interface FormSpec {
+  id: string // catalogue id
+  equipment: EquipmentKind
+  poses: { top: Pose; bottom: Pose } // top = start/lockout, bottom = stretch
+  tempo: { lower: number; bottom: number; lift: number; top: number } // seconds
+  breath: Record<Phase, Breath>
+  cues: Partial<Record<Phase, string>> // English; wrapped in t() at render
+  primary: string[]; secondary: string[] // MUSCLES ids
+  mistakes: [string, string, string]
+  hands?: { L?: [number, number, number]; R?: [number, number, number] } // IK targets in metres, equipment space
+  camera?: 'front' | 'side' | 'top'
+}

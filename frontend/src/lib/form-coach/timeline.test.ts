@@ -1,0 +1,56 @@
+import { test, expect, describe } from 'vitest'
+import { repLength, phaseAt, poseAt } from './timeline.ts'
+import type { FormSpec } from './types.ts'
+
+const spec: FormSpec = {
+  id: 'x', equipment: 'barbell',
+  poses: {
+    top: { elbowL: [0, 0, 0], kneeL: [10, 0, 0], root: { y: 1, z: 0, pitch: 0 } },
+    bottom: { elbowL: [90, 20, 0], hipL: [40, 0, 0], root: { y: 0.5, z: 0.2, pitch: 10 } },
+  },
+  tempo: { lower: 3, bottom: 0.5, lift: 1.5, top: 0.5 },
+  breath: { lower: 'inhale', bottom: 'hold', lift: 'exhale', top: 'brace' },
+  cues: { lift: 'Drive up' },
+  primary: [], secondary: [], mistakes: ['a', 'b', 'c'],
+}
+const zero: FormSpec = { ...spec, tempo: { lower: 2, bottom: 0, lift: 2, top: 0 } }
+
+describe('timeline', () => {
+  test('repLength', () => expect(repLength(spec)).toBe(5.5))
+  test('phases and wrap', () => {
+    expect(phaseAt(spec, 0).phase).toBe('lower')
+    expect(phaseAt(spec, 3.2).phase).toBe('bottom')
+    expect(phaseAt(spec, 4).phase).toBe('lift')
+    expect(phaseAt(spec, 5.2).phase).toBe('top')
+    expect(phaseAt(spec, 5.6).phase).toBe('lower')
+    expect(phaseAt(spec, -0.1).phase).toBe('top')
+  })
+  test('effort, breath, cue, p', () => {
+    expect(phaseAt(spec, 4.25).effort).toBeCloseTo(1, 9)
+    expect(phaseAt(spec, 1).effort).toBe(0)
+    const l = phaseAt(spec, 4.25)
+    expect(l.breath).toBe('exhale'); expect(l.cue).toBe('Drive up'); expect(l.p).toBeCloseTo(0.5, 9)
+    expect(phaseAt(spec, 1).cue).toBeUndefined()
+  })
+  test('poseAt endpoints and middle', () => {
+    expect(poseAt(spec, 0).elbowL).toEqual([0, 0, 0])
+    expect(poseAt(spec, 3.2)).toEqual({ ...spec.poses.top, ...spec.poses.bottom })
+    const e = poseAt(spec, 1.5).elbowL!
+    expect(e[0]).toBeGreaterThan(0); expect(e[0]).toBeLessThan(90)
+    expect(poseAt(spec, 1.5).root!.y).toBeCloseTo(0.75, 9)
+  })
+  test('poseAt at t=0 equals top where both define joints', () => {
+    expect(poseAt(spec, 0).root).toEqual(spec.poses.top.root)
+  })
+  test('missing joint is held', () => {
+    expect(poseAt(spec, 1.5).kneeL).toEqual([10, 0, 0])
+    expect(poseAt(spec, 1.5).hipL).toEqual([40, 0, 0])
+  })
+  test('zero-length phases do not NaN', () => {
+    for (const t of [0, 1, 2, 3, 3.999, 4]) {
+      expect(Number.isFinite(phaseAt(zero, t).p)).toBe(true)
+      expect(Number.isFinite(poseAt(zero, t).elbowL![0])).toBe(true)
+    }
+    expect(phaseAt(zero, 2).phase).toBe('lift')
+  })
+})
