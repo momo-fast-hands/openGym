@@ -20,6 +20,7 @@ import { trapTab, canTakeFocusBack } from '../../lib/focus-trap.js'
 import Icon from '../Icon.jsx'
 import { applyPose, buildMannequin, setGlow, SEGMENTS } from './mannequin.ts'
 import { bodyNow, loadBody } from './body.ts'
+import { renderOf } from './renders.ts'
 import { buildEquipment, EQUIPMENT_ANCHORS, LEVER_PIVOT } from './equipment.ts'
 import './form-coach.css'
 
@@ -45,6 +46,11 @@ const V_BAR = new Set(['0241'])
 // does (the top); spec.clipOffset moves the cues for a clip that starts elsewhere.
 const clipToRep = (spec: FormSpec, f: number) => (((f + (spec.clipOffset ?? 0)) % 1 + 1) % 1) * repLength(spec)
 const repToClip = (spec: FormSpec, t: number) => ((t / repLength(spec) - (spec.clipOffset ?? 0)) % 1 + 1) % 1
+// The 360° figure, rendered in Blender (scripts/form-coach-render/): one rep, seen from TURNS angles 45 degrees
+// apart, tiled 4 across and 2 down in one video so a turn is instant and every angle shares the clock.
+const TURNS = 8, TURN_PX = 36 // a drag of this many pixels turns the lifter one step
+const TURN_OF: Record<View, number> = { front: 0, angle: 1, top: 1, side: 2, rear: 3 } // view to tile: 45 degrees a step from the front, toward the lifter's left
+export const startTurn = (spec: FormSpec): number => TURN_OF[startView(spec)]
 const ringScale = (b: Breath, phase: Phase, p: number) =>
   b === 'inhale' ? 0.6 + 0.4 * p : b === 'exhale' ? 1 - 0.4 * p : phase === 'lower' || phase === 'bottom' ? 1 : 0.6
 
@@ -75,6 +81,13 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
   const [speed, setSpeed] = useState(1)
   const [view, setView] = useState<View>(() => startView(spec))
   const [failed, setFailed] = useState(false)
+  const renderSrc = renderOf(spec.id)
+  const [rendered, setRendered] = useState(Boolean(renderSrc)) // until its video fails to load; then the live figure stands in
+  const [turn, setTurn] = useState(() => startTurn(spec))
+  const drag = useRef<{ x: number; turn: number } | null>(null)
+  const played = clip || (mode === '3d' && rendered) // a video is the clock: the clip or the rendered figure
+  const toRep = (f: number) => clip ? clipToRep(spec, f) : f * len
+  const fromRep = (r: number) => clip ? repToClip(spec, r) : r / len
   const [info, setInfo] = useState(() => phaseAt(spec, 0))
   const live = useRef({ playing, speed, phase: info.phase, look: (_v: View) => {}, view })
   live.current.playing = playing
@@ -88,7 +101,7 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
   }
 
   useEffect(() => {
-    if (clip) return
+    if (clip || rendered) return
     // The realistic body is fetched once; until it arrives the card stays empty, and if it can't load the built-in figure stands in.
     const now = bodyNow()
     if (now !== undefined) return start(now)
@@ -199,6 +212,8 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
         }
       }
 
+      // Dev only: lets scripts/form-coach-render step this exact scene frame by frame for the Blender renders.
+      if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) Object.assign(window, { __formCoach: { scene, pose, len, spec, root: m.root, kit, levers, cables, phaseAt } })
       // Frame the body over the whole rep and the kit in its hands; a tall machine frame may crop, the lifter may not.
       // The points are every visible part's box corners at 8 moments of the rep: tighter than one box round it all.
       const pts: THREE.Vector3[] = [], box = new THREE.Box3()
@@ -307,36 +322,36 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
         renderer.domElement.remove()
       }
     }
-  }, [spec, clip]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [spec, clip, rendered]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Clip mode: the clip is the clock. Its position drives the slider, the breath and the cue.
   useEffect(() => {
     const v = video.current
-    if (!clip || !v) return
+    if (!played || !v) return
     let raf = 0
     const frame = () => {
       raf = requestAnimationFrame(frame)
       if (!v.duration) return
-      time.current = clipToRep(spec, v.currentTime / v.duration)
+      time.current = toRep(v.currentTime / v.duration)
       if (live.current.playing && slider.current) slider.current.value = String(time.current)
       show(phaseAt(spec, time.current))
     }
     raf = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(raf)
-  }, [spec, clip, clipSrc]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [spec, played, clipSrc]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const v = video.current
-    if (!clip || !v) return
+    if (!played || !v) return
     // A clip that failed before React mounted it (a 404 while the viewer's chunk was still
     // suspending) fired its error with no one listening: catch it here.
-    if (v.error) { clipFailed(); return }
+    if (v.error) { if (clip) clipFailed(); else setRendered(false); return }
     v.playbackRate = speed
     if (!playing) { v.pause?.(); return }
     // A refused autoplay (iOS Low Power Mode) shows Play, and a tap on it starts the clip.
     const p = autoplayMuted(v) as Promise<void> | undefined
     p?.catch?.((e: Error) => { if (e?.name === 'NotAllowedError') setPlaying(false) })
-  }, [clip, clipSrc, playing, speed]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [played, clipSrc, playing, speed]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null
@@ -376,6 +391,23 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
       {clip ? (clipSrc && <video ref={video} key={clipSrc} className="fc-clip" src={clipSrc} muted loop playsInline disablePictureInPicture aria-label={title}
         onLoadedMetadata={e => { e.currentTarget.currentTime = repToClip(spec, time.current) * e.currentTarget.duration }}
         onError={clipFailed} />)
+        : rendered ? <div className="fc-view fc-turn">
+          <div className="fc-tile" tabIndex={0} role="img" aria-label={title} aria-roledescription={t('360°')}
+            onPointerDown={e => { drag.current = { x: e.clientX, turn }; e.currentTarget.setPointerCapture?.(e.pointerId) }}
+            onPointerMove={e => { const d = drag.current; if (d) setTurn(((d.turn - Math.round((e.clientX - d.x) / TURN_PX)) % TURNS + TURNS) % TURNS) }}
+            onPointerUp={() => { drag.current = null }} onPointerCancel={() => { drag.current = null }}
+            onKeyDown={e => { const k = { ArrowLeft: 1, ArrowRight: -1 }[e.key]; if (k) { e.preventDefault(); setTurn(n => (n + k + TURNS) % TURNS) } }}>
+            <video ref={video} src={renderSrc!} muted loop playsInline disablePictureInPicture aria-hidden="true"
+              style={{ transform: `translate(${-(turn % 4) * 25}%, ${-Math.floor(turn / 4) * 50}%)` }}
+              onLoadedMetadata={e => { e.currentTarget.currentTime = fromRep(time.current) * e.currentTarget.duration }}
+              onError={() => setRendered(false)} />
+          </div>
+          <div className="seg fc-views">
+            {views.filter(([v]) => v !== 'top').map(([v, label]) => <button key={v} type="button" className={turn === TURN_OF[v] ? 'on' : ''}
+              aria-label={v === 'rear' || v === 'angle' ? t('Three-quarter view') : undefined}
+              onClick={() => setTurn(TURN_OF[v])}>{label}</button>)}
+          </div>
+        </div>
         : failed ? <p className="fc-fail">{t("3D view isn't available on this device")}</p>
         : <div className="fc-view" ref={stage}>
           <div className="seg fc-views">
@@ -401,7 +433,7 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
           onChange={e => {
             time.current = Number(e.currentTarget.value); setPlaying(false); show(phaseAt(spec, time.current))
             const v = video.current
-            if (clip && v?.duration) v.currentTime = repToClip(spec, time.current) * v.duration
+            if (played && v?.duration) v.currentTime = fromRep(time.current) * v.duration
           }} />
       </div>
       <div className="chips fit fc-speeds" role="group" aria-label={t('Speed')}>

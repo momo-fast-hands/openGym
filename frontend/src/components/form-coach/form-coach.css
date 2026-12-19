@@ -42,3 +42,8 @@
 .fc-mistakes summary{font-weight:600;cursor:pointer;padding:6px 0}
 .fc-mistakes ul{margin:4px 0 0;padding-inline-start:20px;color:var(--label-2)}
 @media (prefers-reduced-motion: reduce){.fc-ring span{transition:none}}
+/* The rendered 360° figure: one tile of an 8-angle video, square, centred; drag to turn. */
+.fc-turn{container-type:size;display:grid;place-items:center}
+.fc-tile{position:relative;width:min(100cqw,100cqh);height:min(100cqw,100cqh);overflow:hidden;cursor:grab;outline-offset:-3px}
+.fc-tile:active{cursor:grabbing}
+.fc-tile video{position:absolute;left:0;top:0;width:400%;height:200%;pointer-events:none}
