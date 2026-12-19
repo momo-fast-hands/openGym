@@ -117,7 +117,7 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
     scene.add(floor, grid)
     const m = buildMannequin()
     const kit = buildEquipment(spec.equipment)
-    kit.traverse(o => { if (o instanceof THREE.Mesh) o.castShadow = true })
+    kit.traverse(o => { if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true }) // the lifter shades the pads they sit on
     scene.add(m.root, kit)
     const held = (['held', 'heldL', 'heldR', 'heldFeet', 'heldShin'] as const).map(n => [n, kit.getObjectByName(n)] as const).filter(([, o]) => o)
     const pulleys = (EQUIPMENT_ANCHORS[spec.equipment].pulleys ?? []).map(p => new THREE.Vector3(...p))
