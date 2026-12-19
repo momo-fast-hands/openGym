@@ -104,11 +104,10 @@ const HEADS: Record<string, Head[]> = {
     ['spine', [0.03, -0.1, -0.08], [0.03, 0.25, -0.08], 0.051, 0.02, BK, 0.7],
     ['spine', [0.065, -0.06, -0.075], [0.07, 0.22, -0.075], 0.043, 0.015, [0.3, 0, -1], 0.7],
   ],
-  'gluteal': [
-    ['pelvis', [0.02, 0.0, -0.1], [0.135, -0.11, -0.05], 0.085, 0.017, [0.3, 0, -1]], // gluteus maximus, sacrum to thigh
-    ['pelvis', [0.025, -0.065, -0.11], [0.125, -0.13, -0.05], 0.085, 0.017, [0.3, 0, -1]],
-    ['pelvis', [0.02, -0.12, -0.1], [0.11, -0.14, -0.05], 0.068, 0.014, [0.3, -0.3, -1]],
-    ['pelvis', [0.09, 0.08, -0.05], [0.14, -0.05, -0.01], 0.085, 0.018, [0.8, 0, -0.6]], // gluteus medius on the hip
+  'gluteal': [ // gluteus maximus as two broad overlapping bands, sacrum down and out to the thigh; medius above on the hip
+    ['pelvis', [0.025, -0.01, -0.1], [0.13, -0.12, -0.05], 0.11, 0.013, [0.3, 0, -1], 0.5],
+    ['pelvis', [0.025, -0.09, -0.105], [0.115, -0.15, -0.05], 0.1, 0.012, [0.3, -0.2, -1], 0.5],
+    ['pelvis', [0.09, 0.07, -0.05], [0.14, -0.05, -0.01], 0.085, 0.012, [0.8, 0, -0.6], 0.5],
   ],
   'hip-flexors': [
     ['pelvis', [0.085, 0.05, 0.08], [0.06, -0.1, 0.09], 0.06, 0.015, F],
@@ -181,28 +180,57 @@ function fibreTexture(): THREE.Texture | null {
 
 const ray = new THREE.Raycaster()
 /** One head's belly in its parent joint's frame (world matrices must be current, in the rest pose). */
-function belly(parent: THREE.Object3D, skin: THREE.Object3D[], s: number, [, from, to, w, th, out, prof = 0.55]: Head, thick = 1, onPart: (hit: THREE.Intersection) => boolean = () => true): THREE.BufferGeometry {
+type Weights = Map<number, number> // bone index to weight
+type Conform = { weightsOf: (hit: THREE.Intersection | undefined) => Weights; near: (box: THREE.Box3) => THREE.Mesh }
+function belly(parent: THREE.Object3D, skin: THREE.Object3D[], s: number, [, from, to, w, th, out, prof = 0.55]: Head, thick = 1, onPart: (hit: THREE.Intersection) => boolean = () => true,
+  conform?: Conform): THREE.BufferGeometry {
+  const weightsOf = conform?.weightsOf
   const mir = (v: V3) => new THREE.Vector3(s * v[0], v[1], v[2])
   const a = mir(from), b = mir(to), o = mir(out).normalize()
   const oW = o.clone().transformDirection(parent.matrixWorld)
+  const ws: Weights[] = []
   const pts = [0, 0.25, 0.5, 0.75, 1].map(t => { // five points of the line, dropped onto the skin along `out`
     const p = a.clone().lerp(b, t)
     ray.set(parent.localToWorld(p.clone()).addScaledVector(oW, 0.4), oW.clone().negate())
     const hit = ray.intersectObjects(skin, false).find(onPart)
+    if (weightsOf) ws.push(weightsOf(hit))
     return hit ? parent.worldToLocal(hit.point.clone()) : p
   })
   const curve = new THREE.CatmullRomCurve3(pts)
-  const N = 20, M = 12, pos: number[] = [], uv: number[] = [], idx: number[] = []
+  // On the real body every vertex is dropped onto the skin near the head and raised along the skin's normal: a layer that hugs it.
+  const near = conform && conform.near(new THREE.Box3().setFromPoints(pts.map(p => parent.localToWorld(p.clone()))).expandByScalar(w * 0.6 + 0.03))
+  const L = new THREE.Vector3(), nW = new THREE.Vector3()
+  const N = 20, M = 12, pos: number[] = [], uv: number[] = [], idx: number[] = [], si: number[] = [], sw: number[] = []
   const P = new THREE.Vector3(), T = new THREE.Vector3(), Nn = new THREE.Vector3(), Bn = new THREE.Vector3()
   for (let i = 0; i <= N; i++) {
     const t = i / N, f = Math.sin(Math.PI * t) ** prof
     curve.getPointAt(t, P); curve.getTangentAt(t, T)
+    const four = weightsOf ? topFour(blendWeights(ws, t)) : undefined // the skin's weights where this ring sits
     Nn.copy(o).addScaledVector(T, -o.dot(T)).normalize()
     Bn.crossVectors(T, Nn)
+    const hits = new Map<number, THREE.Intersection | undefined>() // j and M/2 - j sit over the same skin: one ray for both
     for (let j = 0; j <= M; j++) {
       const q = Math.PI * (1 + 2 * j / M) // the seam faces into the body
-      const n = thick * th * f * Math.cos(q) - 0.35 * thick * th, x = (w / 2) * f * Math.sin(q) // a third sunk into the body
-      pos.push(P.x + Nn.x * n + Bn.x * x, P.y + Nn.y * n + Bn.y * x, P.z + Nn.z * n + Bn.z * x)
+      const x = (w / 2) * f * Math.sin(q)
+      if (near) {
+        const h = thick * th * f * Math.max(0, Math.cos(q)) ** 0.6 // the underside lies on the skin
+        L.copy(P).addScaledVector(Bn, x); parent.localToWorld(L)
+        const key = Math.round(x * 1e5)
+        if (!hits.has(key)) { ray.set(L.clone().addScaledVector(oW, 0.15), oW.clone().negate()); hits.set(key, ray.intersectObject(near, false).find(onPart)) }
+        const hit = hits.get(key)
+        if (hit) {
+          nW.copy(hit.face!.normal) // rest skin is unposed and unmoved: object space is world space
+          L.copy(hit.point).addScaledVector(nW, h + 0.0015)
+        } else L.addScaledVector(oW, h)
+        parent.worldToLocal(L)
+        pos.push(L.x, L.y, L.z)
+        const [k, v] = hit ? topFour(weightsOf!(hit)) : four!
+        si.push(...k); sw.push(...v)
+      } else {
+        const n = thick * th * f * Math.cos(q) - 0.35 * thick * th // a third sunk into the body
+        pos.push(P.x + Nn.x * n + Bn.x * x, P.y + Nn.y * n + Bn.y * x, P.z + Nn.z * n + Bn.z * x)
+        if (four) { si.push(...four[0]); sw.push(...four[1]) }
+      }
       uv.push(j / M, t)
     }
   }
@@ -213,9 +241,25 @@ function belly(parent: THREE.Object3D, skin: THREE.Object3D[], s: number, [, fro
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  if (weightsOf) { g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)) }
   g.setIndex(idx)
   g.computeVertexNormals()
   return g
+}
+
+// The weights at t along a head: a linear blend of its five snapped points' (at 0, 0.25 ... 1).
+function blendWeights(ws: Weights[], t: number): Weights {
+  const x = t * (ws.length - 1), i = Math.min(Math.floor(x), ws.length - 2), f = x - i, out: Weights = new Map()
+  for (const [k, w] of ws[i]!) out.set(k, (out.get(k) ?? 0) + w * (1 - f))
+  for (const [k, w] of ws[i + 1]!) out.set(k, (out.get(k) ?? 0) + w * f)
+  return out
+}
+// The four strongest bones, renormalised: what a skinned vertex holds.
+function topFour(w: Weights): [number[], number[]] {
+  const top = [...w].sort((p, q) => q[1] - p[1]).slice(0, 4)
+  const sum = top.reduce((n, [, v]) => n + v, 0) || 1
+  while (top.length < 4) top.push([0, 0])
+  return [top.map(([k]) => k), top.map(([, v]) => v / sum)]
 }
 
 /** Bone order of the realistic body's skin weights (scripts/form-coach-body.py JOINTS). */
@@ -315,6 +359,34 @@ export function buildMannequin(bodyGeo?: THREE.BufferGeometry | null): Mannequin
     rest = new THREE.Mesh(bodyGeo) // the same skin unposed, for snapping the muscle heads
     rest.updateMatrixWorld(true)
   }
+  const skeleton = rest ? (root.getObjectByName('body') as THREE.SkinnedMesh).skeleton : undefined
+  // A hit's weights: the hit face's corners' blend at the hit point. No hit: the head's own bone.
+  const skinWeights = (mine: number) => (hit: THREE.Intersection | undefined): Weights => {
+    const out: Weights = new Map()
+    if (!hit?.face) return out.set(mine, 1)
+    const ix = bodyGeo!.getAttribute('skinIndex'), wt = bodyGeo!.getAttribute('skinWeight')
+    const bary = THREE.Triangle.getBarycoord(hit.point, ...([hit.face.a, hit.face.b, hit.face.c].map(v => new THREE.Vector3().fromBufferAttribute(bodyGeo!.getAttribute('position'), v)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3]), new THREE.Vector3())
+    ;[hit.face.a, hit.face.b, hit.face.c].forEach((v, c) => {
+      const b = bary ? bary.getComponent(c) : 1 / 3
+      for (let k = 0; k < 4; k++) out.set(ix.getComponent(v, k), (out.get(ix.getComponent(v, k)) ?? 0) + b * wt.getComponent(v, k))
+    })
+    return out
+  }
+  // The rest skin's triangles with a corner in a box, sharing its attributes (so a hit's face indexes the body's own skin weights).
+  const near = (box: THREE.Box3) => {
+    const P = bodyGeo!.getAttribute('position'), I = bodyGeo!.getIndex()!, v = new THREE.Vector3(), keep: number[] = []
+    for (let i = 0; i < I.count; i += 3) for (let c = 0; c < 3; c++) if (box.containsPoint(v.fromBufferAttribute(P, I.getX(i + c)))) { keep.push(I.getX(i), I.getX(i + 1), I.getX(i + 2)); break }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', P); g.setIndex(keep)
+    return new THREE.Mesh(g)
+  }
+  const skinnedHead = (geo: THREE.BufferGeometry, mat: THREE.Material) => {
+    const m = new THREE.SkinnedMesh(geo, mat)
+    m.frustumCulled = false
+    root.add(m)
+    m.updateMatrixWorld(true)
+    m.bind(skeleton!)
+    return m
+  }
   // On the realistic body a head only lands on skin its own joint moves (an arm hanging by the ribs is not the lats).
   const TRUNK = ['pelvis', 'spine', 'chest', 'neck'].map(j => JOINT_ORDER.indexOf(j as Joint))
   const owner = (hit: THREE.Intersection) => bodyGeo!.getAttribute('skinIndex').getX(hit.face!.a)
@@ -337,7 +409,9 @@ export function buildMannequin(bodyGeo?: THREE.BufferGeometry | null): Mannequin
       const trunkHead = parent === joints[base as Joint], mine = JOINT_ORDER.indexOf(parent.name as Joint)
       const skin = rest ? [rest] : trunkHead ? trunk : skinOf(parent)
       const onPart = rest ? (h: THREE.Intersection) => trunkHead ? TRUNK.includes(owner(h)) : owner(h) === mine : undefined
-      const m = mesh(parent, mergeGeometries(heads.map(h => belly(parent, skin, s, h, rest ? 0.35 : 1, onPart)))!, [0, 0, 0], undefined, mat) // on the real body, a thin layer over its own muscles
+      // On the real body a thin layer over its own muscles, skinned with the skin's own weights under it so it bends with the joints.
+      const geo = mergeGeometries(heads.map(h => belly(parent, skin, s, h, rest ? 0.35 : 1, onPart, rest ? { weightsOf: skinWeights(mine), near } : undefined)))!
+      const m = rest ? skinnedHead(geo.applyMatrix4(parent.matrixWorld), mat) : mesh(parent, geo, [0, 0, 0], undefined, mat)
       m.userData.own = true // its geometry is this build's, unlike the shared figure parts
       m.name = `${id}:${side}`
       m.visible = false // shown only while lit (setGlow), so the body keeps a clean silhouette

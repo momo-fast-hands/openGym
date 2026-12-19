@@ -11,7 +11,7 @@ const [out, ...names] = process.argv.slice(2)
   for (const name of names) {
     await page.goto('http://localhost:5199/#/library'); await page.waitForTimeout(800)
     await page.fill('input[placeholder="Search…"]', name); await page.waitForTimeout(600)
-    await page.locator('button', { hasText: new RegExp('^' + name, 'i') }).first().click()
+    await page.locator('button', { hasText: new RegExp('^' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') }).first().click()
     await page.evaluate(() => { delete window.__formCoach })
     await page.locator('button', { hasText: /^Form coach/ }).first().click()
     await page.waitForFunction(() => window.__formCoach, null, { timeout: 30000 })
