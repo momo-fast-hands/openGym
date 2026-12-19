@@ -17,8 +17,8 @@ trap 'git merge --abort 2>/dev/null || true; git checkout -q "$start"' EXIT
 
 date=$(date +%F)
 branch="sync/upstream-$date"
-git fetch origin main
-git fetch upstream
+git fetch -q origin main
+git fetch -q upstream main
 if git merge-base --is-ancestor upstream/main origin/main; then
   echo "already up to date with upstream/main"; exit 0
 fi
