@@ -1,0 +1,11 @@
+# openGym on the Pi (LAN only)
+
+Runs at http://maya.local:8080 next to the Maya and Twenty stacks. Only touch `~/opengym`; never `docker system prune`.
+
+- Deploy: `cd ~/opengym && deploy/pi/deploy.sh [branch]` (default `main`). Refuses Mon-Fri 08:00-09:05 ET.
+  Preview with `--dry-run`. The first build takes 10-20 minutes.
+- Containers are capped at api 512m, web 256m (`docker-compose.override.yml`). Check with `docker stats --no-stream`.
+- Backup: `deploy/pi/backup.sh` writes `~/opengym-backups/opengym-data-YYYYMMDD.tgz`, keeps 14. Cron: `15 3 * * *`.
+- Restore: `cd ~/opengym && docker compose stop api && tar xzf ~/opengym-backups/<file>.tgz && docker compose start api`.
+- Logs: `docker compose logs -f --tail=100 api web` (from `~/opengym`).
+- `.env` is not in git: `ORIGIN=http://maya.local:8080`, `RP_ID=maya.local`, `WEB_PORT=8080`.

@@ -1,0 +1,6 @@
+# Memory caps so openGym cannot starve the other stacks on the Pi.
+services:
+  api:
+    mem_limit: 512m
+  web:
+    mem_limit: 256m
