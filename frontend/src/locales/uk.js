@@ -6169,4 +6169,15 @@ export default {
   "Hold each rep (s)": "Утримання в кожному повторі (с)",
   "Every rep: into position, hold {0} s, back to rest. The workout has a guide that counts it.": "Кожен повтор: у позицію, утримуй {0} с, назад у спокій. На тренуванні підказка рахує за тебе.",
   "For rehab and control work: stop in the position on every rep. 0 is off.": "Для реабілітації та контрольованої роботи: завмирай у позиції на кожному повторі. 0 = вимк.",
+  // --- 3D form coach (components/form-coach/): English until translated ---
+  "3D form": "3D form",
+  "3D view isn't available on this device": "3D view isn't available on this device",
+  "Front": "Front",
+  "Side": "Side",
+  "Top": "Top",
+  "Inhale": "Inhale",
+  "Exhale": "Exhale",
+  "Brace": "Brace",
+  "Common mistakes": "Common mistakes",
+  "Rep position": "Rep position",
 }

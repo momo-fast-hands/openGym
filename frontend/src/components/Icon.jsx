@@ -234,6 +234,7 @@ export const ICON_NAMES = Object.keys(P)
 /**
  * <Icon name="flame" />           — inherits font-size via `1em` sizing
  * <Icon name="flame" size={28} /> — explicit pixel size
+ * @param {{ name: string, size?: number, className?: string, style?: object, [k: string]: any }} props
  */
 function Icon({ name, size, className = '', style, ...rest }) {
   const d = P[name]

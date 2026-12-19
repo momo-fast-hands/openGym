@@ -6219,4 +6219,15 @@ export default {
   "Hold each rep (s)": "Håll varje rep (s)",
   "Every rep: into position, hold {0} s, back to rest. The workout has a guide that counts it.": "Varje rep: in i positionen, håll {0} s, tillbaka till vila. Under passet räknar en guide åt dig.",
   "For rehab and control work: stop in the position on every rep. 0 is off.": "För rehab och kontrollerat arbete: stanna i positionen på varje rep. 0 är av.",
+  // --- 3D form coach (components/form-coach/): English until translated ---
+  "3D form": "3D form",
+  "3D view isn't available on this device": "3D view isn't available on this device",
+  "Front": "Front",
+  "Side": "Side",
+  "Top": "Top",
+  "Inhale": "Inhale",
+  "Exhale": "Exhale",
+  "Brace": "Brace",
+  "Common mistakes": "Common mistakes",
+  "Rep position": "Rep position",
 }

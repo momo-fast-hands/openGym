@@ -6172,4 +6172,15 @@ export default {
   "Hold each rep (s)": "Przytrzymanie w każdym powtórzeniu (s)",
   "Every rep: into position, hold {0} s, back to rest. The workout has a guide that counts it.": "Każde powtórzenie: do pozycji, przytrzymaj {0} s, powrót do spoczynku. Na treningu przewodnik liczy za ciebie.",
   "For rehab and control work: stop in the position on every rep. 0 is off.": "Do rehabilitacji i kontrolowanej pracy: zatrzymaj się w pozycji w każdym powtórzeniu. 0 to wyłączone.",
+  // --- 3D form coach (components/form-coach/): English until translated ---
+  "3D form": "3D form",
+  "3D view isn't available on this device": "3D view isn't available on this device",
+  "Front": "Front",
+  "Side": "Side",
+  "Top": "Top",
+  "Inhale": "Inhale",
+  "Exhale": "Exhale",
+  "Brace": "Brace",
+  "Common mistakes": "Common mistakes",
+  "Rep position": "Rep position",
 }

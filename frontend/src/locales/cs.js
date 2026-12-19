@@ -6138,4 +6138,15 @@ export default {
   "Hold each rep (s)": "Výdrž v každém opakování (s)",
   "Every rep: into position, hold {0} s, back to rest. The workout has a guide that counts it.": "Každé opakování: do pozice, výdrž {0} s, zpět do klidu. Při tréninku za tebe počítá průvodce.",
   "For rehab and control work: stop in the position on every rep. 0 is off.": "Pro rehabilitaci a kontrolovaný pohyb: v každém opakování zůstaň v pozici. 0 je vypnuto.",
+  // --- 3D form coach (components/form-coach/): English until translated ---
+  "3D form": "3D form",
+  "3D view isn't available on this device": "3D view isn't available on this device",
+  "Front": "Front",
+  "Side": "Side",
+  "Top": "Top",
+  "Inhale": "Inhale",
+  "Exhale": "Exhale",
+  "Brace": "Brace",
+  "Common mistakes": "Common mistakes",
+  "Rep position": "Rep position",
 }

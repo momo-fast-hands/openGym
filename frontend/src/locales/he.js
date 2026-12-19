@@ -6079,4 +6079,15 @@ export default {
   "Hold each rep (s)": "החזקה בכל חזרה (ש׳)",
   "Every rep: into position, hold {0} s, back to rest. The workout has a guide that counts it.": "כל חזרה: לתנוחה, החזק {0} ש׳, חזרה למנוחה. באימון מדריך סופר בשבילך.",
   "For rehab and control work: stop in the position on every rep. 0 is off.": "לשיקום ולעבודה מבוקרת: עצור בתנוחה בכל חזרה. 0 זה כבוי.",
+  // --- 3D form coach (components/form-coach/): English until translated ---
+  "3D form": "3D form",
+  "3D view isn't available on this device": "3D view isn't available on this device",
+  "Front": "Front",
+  "Side": "Side",
+  "Top": "Top",
+  "Inhale": "Inhale",
+  "Exhale": "Exhale",
+  "Brace": "Brace",
+  "Common mistakes": "Common mistakes",
+  "Rep position": "Rep position",
 }
