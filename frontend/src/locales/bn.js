@@ -6253,6 +6253,9 @@ export default {
   "For rehab and control work: stop in the position on every rep. 0 is off.": "রিহ্যাব ও নিয়ন্ত্রিত ব্যায়ামের জন্য: প্রতি রেপে পজিশনে থামুন। 0 মানে বন্ধ।",
   // --- 3D form coach (components/form-coach/): English until translated ---
   "3D form": "3D form",
+  "Form coach": "Form coach",
+  "360°": "360°",
+  "Clip, breathing, cues and muscles": "Clip, breathing, cues and muscles",
   "3D view isn't available on this device": "3D view isn't available on this device",
   "Front": "Front",
   "Side": "Side",

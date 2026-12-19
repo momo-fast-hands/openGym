@@ -1,6 +1,7 @@
-// The 3D form coach (components/form-coach/): full screen over the sheets. One rep of the exercise
-// on a mannequin you can turn with a finger, the muscles that work lit up, the breath as a ring and
-// the cue of the moment as a caption. Loaded on first open (FormCoachButton.tsx), three.js with it.
+// The form coach (components/form-coach/): full screen over the sheets. The exercise's own clip, with
+// the breath as a ring and the cue of the moment as a caption timed to it (one loop of the clip is one
+// rep), the muscles on the body map, and a 360° switch to a mannequin you can turn with a finger.
+// Loaded on first open (FormCoachButton.tsx), three.js with it.
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import * as THREE from 'three'
@@ -8,6 +9,11 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { Breath, FormSpec, Phase } from '../../lib/form-coach/types.ts'
 import { phaseAt, poseAt, repLength } from '../../lib/form-coach/timeline.ts'
 import { MUSCLE_NAME } from '../../lib/muscles.ts'
+import { figureOf, isVideoSrc } from '../../lib/exercises.ts'
+import { useStore } from '../../store/useStore.js'
+import { useAnimSources } from '../Animations.jsx'
+import { autoplayMuted, useClipInMemory } from '../Media.jsx'
+import BodyMapJs from '../BodyMap.jsx'
 import { t } from '../../lib/i18n.js'
 import { reducedMotion } from '../../lib/seasonal.js'
 import { trapTab, canTakeFocusBack } from '../../lib/focus-trap.js'
@@ -18,14 +24,33 @@ import './form-coach.css'
 
 type View = 'front' | 'side' | 'top' | 'angle'
 const SPEEDS = [0.25, 0.5, 1]
+// BodyMap.jsx is untyped JS whose inferred props all look required; these are the ones it needs here.
+const BodyMap = BodyMapJs as unknown as (p: { className: string; body: string; hits: string[]; load: Record<string, number> }) => ReturnType<typeof BodyMapJs>
 // Where each preset looks from, before scaling to fit: the mannequin faces +z, its left is +x.
 const VIEW_DIR: Record<View, [number, number, number]> = { front: [0, 0.12, 1], side: [1, 0.12, 0], top: [0, 1, 0.02], angle: [1, 0.45, 0.8] } // angle: a spec's default only, no chip
 // The breathing ring's size: it fills on the way in and empties on the way out.
+// Clip position (0-1 of one loop) to rep time and back. A clip's loop is taken to start where the rep
+// does (the top); spec.clipOffset moves the cues for a clip that starts elsewhere.
+const clipToRep = (spec: FormSpec, f: number) => (((f + (spec.clipOffset ?? 0)) % 1 + 1) % 1) * repLength(spec)
+const repToClip = (spec: FormSpec, t: number) => ((t / repLength(spec) - (spec.clipOffset ?? 0)) % 1 + 1) % 1
 const ringScale = (b: Breath, phase: Phase, p: number) =>
   b === 'inhale' ? 0.6 + 0.4 * p : b === 'exhale' ? 1 - 0.4 * p : phase === 'lower' || phase === 'bottom' ? 1 : 0.6
 
-export default function FormCoachViewer({ spec, title, onClose }: { spec: FormSpec; title: string; onClose: () => void }) {
+type Ex = { id: string; gif?: string }
+export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: FormSpec; ex?: Ex; title: string; onClose: () => void }) {
   const len = repLength(spec)
+  // The clip: the same file the exercise sheet plays (in the phone apps, the best downloaded pack first).
+  const body = useStore((s: { S: unknown }) => figureOf(s.S as never))
+  const anim = useAnimSources(ex, body) as { still: boolean; sources: string[] }
+  const [srcAt, setSrcAt] = useState(0)
+  const src = ex?.gif && !anim.still ? anim.sources[srcAt] : undefined
+  const hasClip = Boolean(src && isVideoSrc(src))
+  const clipSrc = useClipInMemory(hasClip ? src : null) as string | null
+  const [mode, setMode] = useState<'clip' | '3d'>(hasClip ? 'clip' : '3d')
+  const clip = mode === 'clip' && hasClip
+  const video = useRef<HTMLVideoElement>(null)
+  // The next source, or the mannequin when none is left.
+  const clipFailed = () => { if (srcAt < anim.sources.length - 1) setSrcAt(srcAt + 1); else setMode('3d') }
   const stage = useRef<HTMLDivElement>(null)
   const slider = useRef<HTMLInputElement>(null)
   const ring = useRef<HTMLSpanElement>(null)
@@ -50,6 +75,7 @@ export default function FormCoachViewer({ spec, title, onClose }: { spec: FormSp
   }
 
   useEffect(() => {
+    if (clip) return
     const host = stage.current!
     let renderer: THREE.WebGLRenderer
     try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }) } catch { setFailed(true); return }
@@ -178,7 +204,36 @@ export default function FormCoachViewer({ spec, title, onClose }: { spec: FormSp
       renderer.dispose()
       renderer.domElement.remove()
     }
-  }, [spec]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [spec, clip]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Clip mode: the clip is the clock. Its position drives the slider, the breath and the cue.
+  useEffect(() => {
+    const v = video.current
+    if (!clip || !v) return
+    let raf = 0
+    const frame = () => {
+      raf = requestAnimationFrame(frame)
+      if (!v.duration) return
+      time.current = clipToRep(spec, v.currentTime / v.duration)
+      if (live.current.playing && slider.current) slider.current.value = String(time.current)
+      show(phaseAt(spec, time.current))
+    }
+    raf = requestAnimationFrame(frame)
+    return () => cancelAnimationFrame(raf)
+  }, [spec, clip, clipSrc]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const v = video.current
+    if (!clip || !v) return
+    // A clip that failed before React mounted it (a 404 while the viewer's chunk was still
+    // suspending) fired its error with no one listening: catch it here.
+    if (v.error) { clipFailed(); return }
+    v.playbackRate = speed
+    if (!playing) { v.pause?.(); return }
+    // A refused autoplay (iOS Low Power Mode) shows Play, and a tap on it starts the clip.
+    const p = autoplayMuted(v) as Promise<void> | undefined
+    p?.catch?.((e: Error) => { if (e?.name === 'NotAllowedError') setPlaying(false) })
+  }, [clip, clipSrc, playing, speed]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null
@@ -205,14 +260,22 @@ export default function FormCoachViewer({ spec, title, onClose }: { spec: FormSp
   return createPortal(<div className="fc" ref={box} role="dialog" aria-modal="true" aria-label={title}>
     <div className="fc-top">
       <h2 className="fc-title">{title}</h2>
+      {hasClip && <div className="seg fc-modes">
+        {([['clip', t('Clip')], ['3d', t('360°')]] as const).map(([m, label]) => <button key={m} type="button" className={mode === m ? 'on' : ''} aria-pressed={mode === m}
+          onClick={() => { setFailed(false); setMode(m) }}>{label}</button>)}
+      </div>}
       <button ref={closeBtn} type="button" className="iconbtn" aria-label={t('Close')} onClick={onClose}><Icon name="xmark" /></button>
     </div>
-    <div className="fc-stage" ref={stage}>
-      {failed ? <p className="fc-fail">{t("3D view isn't available on this device")}</p> : <>
-        <div className="seg fc-views">
+    <div className={'fc-stage' + (clip ? ' clip' : '')} ref={stage}>
+      {clip ? (clipSrc && <video ref={video} key={clipSrc} className="fc-clip" src={clipSrc} muted loop playsInline disablePictureInPicture aria-label={title}
+        onLoadedMetadata={e => { e.currentTarget.currentTime = repToClip(spec, time.current) * e.currentTarget.duration }}
+        onError={clipFailed} />)
+        : null}
+      {failed && !clip ? <p className="fc-fail">{t("3D view isn't available on this device")}</p> : <>
+        {!clip && <div className="seg fc-views">
           {views.map(([v, label]) => <button key={v} type="button" className={view === v ? 'on' : ''} aria-pressed={view === v}
             onClick={() => { setView(v); live.current.look(v) }}>{label}</button>)}
-        </div>
+        </div>}
         {/* One live region for the breath and the cue, quiet while playing (it changes every second). */}
         <div className="fc-live" aria-live={playing ? 'off' : 'polite'}>
           <div className={'fc-breath ' + info.breath}>
@@ -223,18 +286,24 @@ export default function FormCoachViewer({ spec, title, onClose }: { spec: FormSp
         </div>
       </>}
     </div>
-    {!failed && <div className="fc-panel">
+    {(clip || !failed) && <div className="fc-panel">
       <div className="fc-play">
         <button type="button" className="iconbtn" aria-label={playing ? t('Pause') : t('Play')} onClick={() => setPlaying(p => !p)}>
           <Icon name={playing ? 'pause' : 'play'} />
         </button>
         <input ref={slider} type="range" min={0} max={len} step={0.01} defaultValue={0} aria-label={t('Rep position')}
-          onChange={e => { time.current = Number(e.currentTarget.value); setPlaying(false); show(phaseAt(spec, time.current)) }} />
+          onChange={e => {
+            time.current = Number(e.currentTarget.value); setPlaying(false); show(phaseAt(spec, time.current))
+            const v = video.current
+            if (clip && v?.duration) v.currentTime = repToClip(spec, time.current) * v.duration
+          }} />
       </div>
       <div className="chips fit fc-speeds" role="group" aria-label={t('Speed')}>
         {SPEEDS.map(s => <button key={s} type="button" className={'chip' + (speed === s ? ' on' : '')} aria-pressed={speed === s} onClick={() => setSpeed(s)}>{s}×</button>)}
       </div>
       <h3 className="fc-h">{t('Muscles')}</h3>
+      <BodyMap className="fc-map" body={body} hits={[...spec.primary, ...spec.secondary]}
+        load={Object.fromEntries([...spec.secondary.map(id => [id, 1]), ...spec.primary.map(id => [id, 2])])} />
       <div className="fc-muscles">
         {spec.primary.map(id => <span key={id} className="tag acc">{t(MUSCLE_NAME[id] ?? id)}</span>)}
         {spec.secondary.map(id => <span key={id} className="tag dim">{t(MUSCLE_NAME[id] ?? id)}</span>)}

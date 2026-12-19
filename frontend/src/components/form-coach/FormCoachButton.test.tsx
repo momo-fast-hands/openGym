@@ -23,10 +23,10 @@ test('nothing for an exercise without a spec', () => {
   expect(host.innerHTML).toBe('')
 })
 
-test('"3D form" for one with a spec, and a tap opens the viewer', async () => {
+test('"Form coach" for one with a spec, and a tap opens the viewer', async () => {
   act(() => root.render(<FormCoachButton ex={{ id: '0314' }} />))
   const btn = host.querySelector('button')!
-  expect(btn.textContent).toContain('3D form')
+  expect(btn.textContent).toContain('Form coach')
   await act(async () => { btn.click() })
   await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).not.toBeNull(), { timeout: 5000 })
   expect(loadFormSpec).toHaveBeenCalledWith('0314')
@@ -64,6 +64,6 @@ test('a viewer that throws shows the unavailable panel instead of taking the app
   act(() => root.render(<FormCoachButton ex={{ id: '0314' }} />))
   await act(async () => { host.querySelector('button')!.click() })
   await unavailable()
-  expect(host.querySelector('button')!.textContent).toContain('3D form') // the sheet is still there
+  expect(host.querySelector('button')!.textContent).toContain('Form coach') // the sheet is still there
   vi.mocked(console.error).mockRestore()
 })

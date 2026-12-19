@@ -1,7 +1,8 @@
-// "3D form" in an exercise's sheet, for exercises that have a form spec (registry.ts). It sits in
+// "Form coach" in an exercise's sheet, for exercises that have a form spec (registry.ts). It sits in
 // the main bundle, so it holds no three.js: the viewer and the spec load on the first tap.
-import { Component, Suspense, lazy, useState, type ReactNode } from 'react'
+import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { createRoot } from 'react-dom/client'
 import type { FormSpec } from '../../lib/form-coach/types.ts'
 import { t, exerciseNameFor } from '../../lib/i18n.js'
 import Icon from '../Icon.jsx'
@@ -34,16 +35,28 @@ class Guard extends Component<Props & { children: ReactNode }, { failed: boolean
 
 const FormCoachViewer = lazy(() => import('./FormCoachViewer.tsx').catch(() => ({ default: Unavailable })))
 
-export default function FormCoachButton({ ex }: { ex: { id: string } }) {
+type Ex = { id: string; gif?: string }
+
+function FormCoach({ ex, onClose }: { ex: Ex; onClose: () => void }) {
   const [spec, setSpec] = useState<FormSpec | 'failed' | null>(null)
+  useEffect(() => { loadFormSpec(ex.id).then(setSpec, () => setSpec('failed')) }, [ex.id])
+  const title = exerciseNameFor(ex)
+  return spec === 'failed' ? <Unavailable title={title} onClose={onClose} /> : spec && <Guard title={title} onClose={onClose}>
+    <Suspense fallback={null}><FormCoachViewer spec={spec} ex={ex} title={title} onClose={onClose} /></Suspense>
+  </Guard>
+}
+
+// Opens the coach over whatever is on screen, from any button (the exercise sheet, a workout's
+// exercise menu, a routine's row): its own root, gone again on Close.
+export function openFormCoach(ex: Ex) {
+  const el = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(el)
+  root.render(<FormCoach ex={ex} onClose={() => { root.unmount(); el.remove() }} />)
+}
+
+export default function FormCoachButton({ ex }: { ex: Ex }) {
   if (!hasFormSpec(ex.id)) return null
-  const title = exerciseNameFor(ex), close = () => setSpec(null)
-  return <>
-    <button type="button" className="btn sm tinted" style={{ marginTop: 10 }} onClick={() => { loadFormSpec(ex.id).then(setSpec, () => setSpec('failed')) }}>
-      <Icon name="figureStrength" />{t('3D form')}
-    </button>
-    {spec === 'failed' ? <Unavailable title={title} onClose={close} /> : spec && <Guard title={title} onClose={close}>
-      <Suspense fallback={null}><FormCoachViewer spec={spec} title={title} onClose={close} /></Suspense>
-    </Guard>}
-  </>
+  return <button type="button" className="btn sm tinted" style={{ marginTop: 10 }} onClick={() => openFormCoach(ex)}>
+    <Icon name="figureStrength" />{t('Form coach')}
+  </button>
 }

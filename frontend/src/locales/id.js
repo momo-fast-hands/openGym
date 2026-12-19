@@ -6139,6 +6139,9 @@ export default {
   "For rehab and control work: stop in the position on every rep. 0 is off.": "Untuk rehabilitasi dan gerakan terkontrol: diam di posisi pada tiap repetisi. 0 berarti mati.",
   // --- 3D form coach (components/form-coach/): English until translated ---
   "3D form": "3D form",
+  "Form coach": "Form coach",
+  "360°": "360°",
+  "Clip, breathing, cues and muscles": "Clip, breathing, cues and muscles",
   "3D view isn't available on this device": "3D view isn't available on this device",
   "Front": "Front",
   "Side": "Side",

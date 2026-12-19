@@ -6167,6 +6167,9 @@ export default {
   "For rehab and control work: stop in the position on every rep. 0 is off.": "適合復健和控制訓練：每一下都在該姿勢停住。0 為關閉。",
   // --- 3D form coach (components/form-coach/): English until translated ---
   "3D form": "3D form",
+  "Form coach": "Form coach",
+  "360°": "360°",
+  "Clip, breathing, cues and muscles": "Clip, breathing, cues and muscles",
   "3D view isn't available on this device": "3D view isn't available on this device",
   "Front": "Front",
   "Side": "Side",

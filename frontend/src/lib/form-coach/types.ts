@@ -17,4 +17,5 @@ export interface FormSpec {
   // Wrist targets (world metres, same frame as EQUIPMENT_ANCHORS) in the top and bottom poses; tests check them.
   hands?: Partial<Record<'top' | 'bottom', { L?: [number, number, number]; R?: [number, number, number] }>>
   camera?: 'front' | 'side' | 'top' | 'angle' // angle: a raised three-quarter view, default-only (no chip)
+  clipOffset?: number // 0-1: how far into a rep the exercise's clip starts, when not at the top (FormCoachViewer.tsx)
 }
