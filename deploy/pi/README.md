@@ -17,3 +17,11 @@ Runs at http://maya.local:8080 next to the Maya and Twenty stacks. Only touch `~
   "already up to date" if there is nothing to merge, lists conflicted files on conflict, and never deploys: Mohan merges the PR, then runs `deploy.sh`.
   It refuses a dirty tree and returns you to your starting branch even on failure. It exits non-zero on any test failure, so use Node 22
   (per CLAUDE.md) as the reference. Known baseline failures on the Mac under Node 26: `app-icons.test.mjs`, `StreakCalendar.test.jsx`, `watch-sync.sim.test.js`.
+
+## Tailscale HTTPS
+
+openGym is served on the tailnet at `https://maya.tail0831bd.ts.net:10000`
+(`sudo tailscale serve --bg --https=10000 8080`). Ports 443 and 8443 on the Pi belong to
+other stacks' Docker proxies, whose iptables rules win over `tailscale serve`, so don't move it
+there. `.env` has `ORIGIN=https://maya.tail0831bd.ts.net:10000` and
+`RP_ID=maya.tail0831bd.ts.net`; passkeys are tied to that host name.
