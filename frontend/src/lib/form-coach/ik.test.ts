@@ -5,9 +5,9 @@ import { twoBoneIK } from './ik.ts'
 const rad = (d: number) => (d * Math.PI) / 180
 
 describe('twoBoneIK', () => {
-  // dist is clamped 1e-3 inside reach; bend grows ~sqrt(margin), so "straight" is ~6.6 deg for 0.3m bones, not 0.
-  it('straight chain has ~0 mid bend (within clamp margin)', () => {
-    expect(twoBoneIK(0.3, 0.3, 0.6).mid).toBeLessThan(7)
+  // dist is clamped to exact reach, so a locked-out limb is truly straight.
+  it('straight chain has 0 mid bend', () => {
+    expect(twoBoneIK(0.3, 0.3, 0.6).mid).toBeCloseTo(0, 2)
   })
   it('equilateral gives 120 deg mid', () => {
     expect(twoBoneIK(0.3, 0.3, 0.3).mid).toBeCloseTo(120, 6)
@@ -25,12 +25,13 @@ describe('twoBoneIK', () => {
         fc.double({ min: 0, max: 3, noNaN: true }),
         (u, l, d) => {
           const { root, mid } = twoBoneIK(u, l, d)
-          const cd = Math.min(Math.max(d, Math.abs(u - l) + 1e-3), u + l - 1e-3)
+          const cd = Math.min(Math.max(d, Math.abs(u - l), 1e-9), u + l)
           const a = rad(root)
           const b = a - rad(mid) // lower bends back toward the axis
           const x = u * Math.cos(a) + l * Math.cos(b)
           const y = u * Math.sin(a) + l * Math.sin(b)
           expect(Math.hypot(x, y)).toBeCloseTo(cd, 6)
+          expect(Number.isFinite(root + mid)).toBe(true)
           expect(Math.abs(y)).toBeLessThan(1e-6)
         },
       ),
