@@ -61,7 +61,7 @@ test('otherwise it plays, shows the breath, the cue, muscles and mistakes, and E
   expect(text).toContain('Common mistakes')
   expect(text).toContain('Swinging the torso')
   for (const v of ['Front', 'Side', 'Top', '0.25×', '0.5×', '1×']) expect(button(v), v).toBeTruthy()
-  expect(button('3/4')).toBeUndefined() // curl opens on Side, which has its own chip
+  expect(button('Three-quarter view')).toBeUndefined() // curl opens on Side, which has its own chip
   const sheet = vi.fn() // the exercise sheet underneath listens on window too (Modals.jsx)
   window.addEventListener('keydown', sheet)
   act(() => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
@@ -112,11 +112,11 @@ test('default view: an authored Side wins, else rear for back muscles, else the 
 
 test('a rear or angle default gets a "3/4" chip that brings it back after another view', () => {
   act(() => root.render(<FormCoachViewer spec={specs['0602']} title="Reverse fly" onClose={() => {}} />))
-  expect(button('3/4')!.getAttribute('aria-pressed')).toBe('true')
+  expect(button('Three-quarter view')!.getAttribute('aria-pressed')).toBe('true')
   act(() => button('Front')!.click())
-  expect(button('3/4')!.getAttribute('aria-pressed')).toBe('false')
-  act(() => button('3/4')!.click())
-  expect(button('3/4')!.getAttribute('aria-pressed')).toBe('true')
+  expect(button('Three-quarter view')!.getAttribute('aria-pressed')).toBe('false')
+  act(() => button('Three-quarter view')!.click())
+  expect(button('Three-quarter view')!.getAttribute('aria-pressed')).toBe('true')
 })
 
 test('a pressing machine draws a lever arm per grip, freed on unmount', async () => {
@@ -126,6 +126,17 @@ test('a pressing machine draws a lever arm per grip, freed on unmount', async ()
   expect(levers.children).toHaveLength(2)
   const arm = levers.children[0] as InstanceType<typeof THREE.Mesh>
   expect(arm.scale.y).toBeGreaterThan(0.2) // stretched from the pivot to the grip
+  // paused, the far end of each arm sits on its grip at the top and the middle (bottom) of the rep
+  act(() => button('Pause')!.click())
+  const slider = document.querySelector<HTMLInputElement>('input[type="range"]')!
+  for (const at of [0, Number(slider.max) / 2]) {
+    act(() => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(slider, String(at)); slider.dispatchEvent(new Event('input', { bubbles: true })) })
+    await act(() => new Promise(r => setTimeout(r, 50)))
+    for (const a of levers.children as InstanceType<typeof THREE.Mesh>[]) {
+      const end = new THREE.Vector3(0, a.scale.y / 2, 0).applyQuaternion(a.quaternion).add(a.position)
+      expect(end.distanceTo((a.userData.grip as InstanceType<typeof THREE.Object3D>).position), `t=${at}`).toBeLessThan(0.01)
+    }
+  }
   const freed = vi.fn()
   arm.geometry.addEventListener('dispose', freed)
   act(() => root.unmount())

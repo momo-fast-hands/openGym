@@ -60,6 +60,13 @@ export const EQUIPMENT_ANCHORS: Record<EquipmentKind, Anchors> = {
 }
 
 /** The leg press sled's direction of travel (up the rails), a unit vector. */
+/** Where the pressing machines' lever arms pivot (the left arm's; the right mirrors x). The viewer draws the arms from
+ * here, and the reverse fly's hubs below sit on the same points. */
+export const LEVER_PIVOT: Partial<Record<EquipmentKind, V3>> = {
+  'chest-press': [0.4, 1.42, -0.32], // on the frame's uprights, above and behind the shoulders
+  'shoulder-press': [0.4, 1.2, -0.36], // behind the shoulders
+  'reverse-fly-machine': [0.05, 1.0, 0.74], // on the central post, at shoulder height
+}
 export const LEG_PRESS_RAILS: V3 = [0, Math.SQRT1_2, Math.SQRT1_2]
 /** Where the lever of a leg extension or leg curl pivots, as (y, z): the knee joint must sit on this axis. */
 export const KNEE_PIVOTS: Partial<Record<EquipmentKind, [number, number]>> = { 'leg-extension': [0.555, 0.345], 'lying-leg-curl': [0.84, -0.45] }
@@ -300,7 +307,7 @@ export function buildEquipment(kind: EquipmentKind, vBar = false): THREE.Group {
       beam([0, 0.95, 0.3], [0, 0.95, 0.7]); beam([0, 0.04, 0], [0, 0.04, 0.75])
       tower(0, 0.8, 1.95, Math.PI)
       beam([0, 1.95, 0.8], [0, 1.95, 0.35], 0.08)
-      for (const s of [1, -1]) cyl(0.06, 0.1, [s * 0.1, 1.88, 0.35], metal, true) // the arms' pivots, overhead
+      for (const s of [1, -1]) cyl(0.06, 0.1, [s * LEVER_PIVOT[kind]![0], LEVER_PIVOT[kind]![1], LEVER_PIVOT[kind]![2]], metal, true) // the arms' pivot hubs, where the viewer's levers pivot
       dumbbells(EQUIPMENT_ANCHORS[kind].handles!, false) // the upright grips swing out with the hands
       break
     case 'hack-squat': {

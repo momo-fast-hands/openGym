@@ -19,7 +19,7 @@ import { reducedMotion } from '../../lib/seasonal.js'
 import { trapTab, canTakeFocusBack } from '../../lib/focus-trap.js'
 import Icon from '../Icon.jsx'
 import { applyPose, buildMannequin, setGlow, themeColor, SEGMENTS } from './mannequin.ts'
-import { buildEquipment, EQUIPMENT_ANCHORS } from './equipment.ts'
+import { buildEquipment, EQUIPMENT_ANCHORS, LEVER_PIVOT } from './equipment.ts'
 import './form-coach.css'
 
 type View = 'front' | 'side' | 'top' | 'angle' | 'rear'
@@ -37,12 +37,6 @@ export const startView = (spec: FormSpec): View => spec.camera === 'side' ? 'sid
 // turn 28 degrees toward the front. The leg press: from higher and nearer the feet, so the front of the thighs faces the lens.
 const yaw28: [number, number, number] = [Math.cos(0.49), 0.12, Math.sin(0.49)]
 const SIDE_DIR: Partial<Record<EquipmentKind, [number, number, number]>> = { 'cable-stack-high': yaw28, 'cable-stack-low': yaw28, 'leg-press-45': [1, 0.3, 0.15] }
-// Pressing machines' grips ride on lever arms; the viewer draws one from each grip to its pivot (the left arm's; the right mirrors x).
-const LEVER_PIVOT: Partial<Record<EquipmentKind, [number, number, number]>> = {
-  'chest-press': [0.4, 1.42, -0.32], // on the frame's uprights, above and behind the shoulders
-  'shoulder-press': [0.4, 1.2, -0.36], // behind the shoulders
-  'reverse-fly-machine': [0.05, 1.0, 0.74], // on the central post, at shoulder height
-}
 // The 0241 pushdown uses a V-bar (equipment.ts); 0201 shares the kit with a straight bar.
 const V_BAR = new Set(['0241'])
 // The breathing ring's size: it fills on the way in and empties on the way out.
@@ -81,9 +75,10 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
   const [view, setView] = useState<View>(() => startView(spec))
   const [failed, setFailed] = useState(false)
   const [info, setInfo] = useState(() => phaseAt(spec, 0))
-  const live = useRef({ playing, speed, phase: info.phase, look: (_v: View) => {} })
+  const live = useRef({ playing, speed, phase: info.phase, look: (_v: View) => {}, view })
   live.current.playing = playing
   live.current.speed = speed
+  live.current.view = view
 
   // The breath, cue and ring for a moment of the rep; React re-renders only when the phase changes.
   const show = (ph: ReturnType<typeof phaseAt>) => {
@@ -112,7 +107,6 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
     key.position.set(1.6, 3.2, 2.4)
     key.castShadow = true
     key.shadow.mapSize.set(1024, 1024)
-    key.shadow.radius = 4
     key.shadow.bias = -0.0005
     key.shadow.normalBias = 0.02
     const fill = new THREE.DirectionalLight('#dce6ff', 0.7)
@@ -257,7 +251,7 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
       camera.setViewOffset(w, h, 0, (h * (CUE_BAND - TOP_BAND)) / 2, w, h) // centre the figure in that band
     }
     resize()
-    look(startView(spec))
+    look(live.current.view) // the chip the user last pressed, so chip and camera agree after Clip -> 360°
     // The stage, not the window: opening "Common mistakes" or turning the phone resizes it.
     const watch = new ResizeObserver(resize)
     watch.observe(host)
@@ -375,7 +369,7 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
         : null}
       {failed && !clip ? <p className="fc-fail">{t("3D view isn't available on this device")}</p> : <>
         {!clip && <div className="seg fc-views">
-          {views.map(([v, label]) => <button key={v} type="button" className={view === v ? 'on' : ''} aria-pressed={view === v}
+          {views.map(([v, label]) => <button key={v} type="button" className={view === v ? 'on' : ''} aria-pressed={view === v} aria-label={v === 'rear' || v === 'angle' ? t('Three-quarter view') : undefined}
             onClick={() => { setView(v); live.current.look(v) }}>{label}</button>)}
         </div>}
         {/* One live region for the breath and the cue, quiet while playing (it changes every second). */}
