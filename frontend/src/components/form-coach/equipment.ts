@@ -230,12 +230,12 @@ export function buildEquipment(kind: EquipmentKind): THREE.Group {
     }
     case 'cable-stack-dual': // a cable crossover: a stack each side, the pulleys on carriages on vertical tracks
       for (const s of [1, -1]) {
-        tower(s * 1.42, 0, 2.3, -s * Math.PI / 2)
+        tower(s * 1.3, 0, 2.3, -s * Math.PI / 2)
         rod([s * 1.21, 0.05, 0], [s * 1.21, 2.26, 0], 0.02)
         box(0.08, 0.14, 0.08, [s * 1.2, 1.4, 0], frame) // the carriage
         pulley([s * 1.15, 1.4, 0], true)
       }
-      beam([1.42, 2.3, 0], [-1.42, 2.3, 0], 0.08)
+      beam([1.3, 2.3, 0], [-1.3, 2.3, 0], 0.08)
       dHandles(pair(1.1, 1.35, 0.05), ['L', 'R']) // moved to the hands by the viewer
       break
     case 'cable-stack-high': // a 0.5 m straight bar: room for a shoulder-width grip (cable pushdown) as well as a close one
@@ -249,7 +249,7 @@ export function buildEquipment(kind: EquipmentKind): THREE.Group {
       straightBar(held('held', [0, 0.79, 0.1]))
       break
     case 'cable-stack-side': // the stack on the lifter's right, one D-handle in the left hand
-      tower(-0.85, 0.15, 2.0, Math.PI / 2); box(0.3, 0.1, 0.1, [-0.7, 0.12, 0.15])
+      tower(-0.76, 0.15, 2.0, Math.PI / 2); box(0.2, 0.1, 0.1, [-0.63, 0.12, 0.15])
       pulley([-0.55, 0.15, 0.15], true)
       dHandles(pair(0.2, 0.8, 0.1), ['L'])
       break

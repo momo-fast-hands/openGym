@@ -175,6 +175,11 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
       gather(m.root)
       for (const [, o] of held) gather(o!)
     }
+    // A pulley out to the side (crossover, lateral raise) has its stack just beyond it: frame the plates too, floor to pulley.
+    for (const p of pulleys) if (Math.abs(p.x) > 0.5) {
+      const x = p.x + Math.sign(p.x) * 0.22 // to the far side of the stack's plates, not the whole tower: the lifter stays big
+      pts.push(new THREE.Vector3(x, p.y, p.z), new THREE.Vector3(x, 0.05, p.z))
+    }
     const sphere = box.setFromPoints(pts).getBoundingSphere(new THREE.Sphere())
     // The key light's shadow covers the lifter and the floor around them.
     const sc = key.shadow.camera
