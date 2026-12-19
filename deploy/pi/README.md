@@ -11,3 +11,9 @@ Runs at http://maya.local:8080 next to the Maya and Twenty stacks. Only touch `~
   `cd ~/opengym && docker compose stop api web && sudo mv data data.old && sudo tar xzf ~/opengym-backups/<file>.tgz && docker compose start api web`
 - Logs: `docker compose logs -f --tail=100 api web` (from `~/opengym`).
 - `.env` is not in git: `ORIGIN=http://maya.local:8080`, `RP_ID=maya.local`, `WEB_PORT=8080`.
+- Upstream sync: `deploy/pi/sync-upstream.sh [--no-push]` (run on the Mac, in the repo). Run it weekly and before updating the App Store app,
+  never Mon-Fri 08:00-09:05 ET. It cuts `sync/upstream-<date>` from `origin/main`, merges `upstream/main`, runs `npm ci && npm test` in `frontend/`,
+  then pushes and opens a PR "Sync upstream <date>" on the fork (`--no-push` stops before that and prints the commands). It prints
+  "already up to date" if there is nothing to merge, lists conflicted files on conflict, and never deploys: Mohan merges the PR, then runs `deploy.sh`.
+  It refuses a dirty tree and returns you to your starting branch even on failure. It exits non-zero on any test failure, so use Node 22
+  (per CLAUDE.md) as the reference. Known baseline failures on the Mac under Node 26: `app-icons.test.mjs`, `StreakCalendar.test.jsx`, `watch-sync.sim.test.js`.
