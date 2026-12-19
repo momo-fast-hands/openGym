@@ -1,0 +1,270 @@
+{
+  "opengym_plan": 1,
+  "unit": "lb",
+  "name": "Israetel-inspired 12-week",
+  "week": {
+    "1": [
+      "r-israetel-chest-tri"
+    ],
+    "2": [
+      "r-israetel-back-bi"
+    ],
+    "4": [
+      "r-israetel-quads-hams"
+    ],
+    "5": [
+      "r-israetel-shoulders-arms"
+    ]
+  },
+  "routines": [
+    {
+      "id": "r-israetel-chest-tri",
+      "name": "Chest + Triceps",
+      "emoji": "💪",
+      "prog": "double",
+      "ex": [
+        {
+          "id": "0314",
+          "sets": 3,
+          "reps": 6,
+          "repsMin": 6,
+          "repsMax": 10,
+          "restSec": 150,
+          "note": "RIR 2-3"
+        },
+        {
+          "id": "0577",
+          "sets": 3,
+          "reps": 8,
+          "repsMin": 8,
+          "repsMax": 12,
+          "restSec": 150,
+          "note": "RIR 2"
+        },
+        {
+          "id": "0188",
+          "sets": 2,
+          "reps": 10,
+          "repsMin": 10,
+          "repsMax": 15,
+          "restSec": 90,
+          "note": "RIR 1-2"
+        },
+        {
+          "id": "0241",
+          "sets": 3,
+          "reps": 10,
+          "repsMin": 10,
+          "repsMax": 15,
+          "restSec": 90,
+          "note": "RIR 2"
+        },
+        {
+          "id": "2188",
+          "sets": 2,
+          "reps": 10,
+          "repsMin": 10,
+          "repsMax": 15,
+          "restSec": 90,
+          "note": "RIR 1-2"
+        }
+      ]
+    },
+    {
+      "id": "r-israetel-back-bi",
+      "name": "Back + Biceps",
+      "emoji": "🏋️",
+      "prog": "double",
+      "ex": [
+        {
+          "id": "0150",
+          "sets": 3,
+          "reps": 8,
+          "repsMin": 8,
+          "repsMax": 12,
+          "restSec": 150,
+          "note": "RIR 2"
+        },
+        {
+          "id": "9698",
+          "sets": 3,
+          "reps": 8,
+          "repsMin": 8,
+          "repsMax": 12,
+          "restSec": 150,
+          "note": "RIR 2"
+        },
+        {
+          "id": "0861",
+          "sets": 2,
+          "reps": 10,
+          "repsMin": 10,
+          "repsMax": 15,
+          "restSec": 105,
+          "note": "RIR 1-2"
+        },
+        {
+          "id": "0602",
+          "sets": 3,
+          "reps": 12,
+          "repsMin": 12,
+          "repsMax": 20,
+          "restSec": 90,
+          "note": "RIR 1-2"
+        },
+        {
+          "id": "0318",
+          "sets": 3,
+          "reps": 8,
+          "repsMin": 8,
+          "repsMax": 12,
+          "restSec": 105,
+          "note": "RIR 2"
+        },
+        {
+          "id": "0313",
+          "sets": 2,
+          "reps": 10,
+          "repsMin": 10,
+          "repsMax": 15,
+          "restSec": 90,
+          "note": "RIR 1-2"
+        }
+      ]
+    },
+    {
+      "id": "r-israetel-quads-hams",
+      "name": "Quads + Hamstrings",
+      "emoji": "🦵",
+      "prog": "double",
+      "ex": [
+        {
+          "id": "0743",
+          "sets": 3,
+          "reps": 6,
+          "repsMin": 6,
+          "repsMax": 10,
+          "restSec": 180,
+          "note": "RIR 2-3"
+        },
+        {
+          "id": "0739",
+          "sets": 3,
+          "reps": 10,
+          "repsMin": 10,
+          "repsMax": 15,
+          "restSec": 150,
+          "note": "RIR 2"
+        },
+        {
+          "id": "0085",
+          "sets": 3,
+          "reps": 6,
+          "repsMin": 6,
+          "repsMax": 10,
+          "restSec": 180,
+          "note": "RIR 2-3"
+        },
+        {
+          "id": "0585",
+          "sets": 2,
+          "reps": 10,
+          "repsMin": 10,
+          "repsMax": 15,
+          "restSec": 90,
+          "note": "RIR 1-2"
+        },
+        {
+          "id": "0586",
+          "sets": 3,
+          "reps": 10,
+          "repsMin": 10,
+          "repsMax": 15,
+          "restSec": 90,
+          "note": "RIR 1-2"
+        },
+        {
+          "id": "0605",
+          "sets": 3,
+          "reps": 8,
+          "repsMin": 8,
+          "repsMax": 15,
+          "restSec": 90,
+          "note": "RIR 1-2"
+        }
+      ]
+    },
+    {
+      "id": "r-israetel-shoulders-arms",
+      "name": "Shoulders + Arms",
+      "emoji": "🔥",
+      "prog": "double",
+      "ex": [
+        {
+          "id": "0603",
+          "sets": 3,
+          "reps": 6,
+          "repsMin": 6,
+          "repsMax": 10,
+          "restSec": 150,
+          "note": "RIR 2"
+        },
+        {
+          "id": "0178",
+          "sets": 3,
+          "reps": 10,
+          "repsMin": 10,
+          "repsMax": 20,
+          "restSec": 90,
+          "note": "RIR 1-2"
+        },
+        {
+          "id": "0602",
+          "sets": 2,
+          "reps": 12,
+          "repsMin": 12,
+          "repsMax": 20,
+          "restSec": 90,
+          "note": "RIR 1-2"
+        },
+        {
+          "id": "0447",
+          "sets": 3,
+          "reps": 8,
+          "repsMin": 8,
+          "repsMax": 12,
+          "restSec": 105,
+          "note": "RIR 2"
+        },
+        {
+          "id": "0868",
+          "sets": 2,
+          "reps": 10,
+          "repsMin": 10,
+          "repsMax": 15,
+          "restSec": 90,
+          "note": "RIR 1-2"
+        },
+        {
+          "id": "0201",
+          "sets": 3,
+          "reps": 10,
+          "repsMin": 10,
+          "repsMax": 15,
+          "restSec": 90,
+          "note": "RIR 1-2"
+        },
+        {
+          "id": "0194",
+          "sets": 2,
+          "reps": 10,
+          "repsMin": 10,
+          "repsMax": 15,
+          "restSec": 90,
+          "note": "RIR 1-2"
+        }
+      ]
+    }
+  ],
+  "customEx": []
+}
