@@ -10,6 +10,7 @@ import { phaseAt, poseAt, repLength } from '../../lib/form-coach/timeline.ts'
 import { MUSCLE_NAME } from '../../lib/muscles.ts'
 import { t } from '../../lib/i18n.js'
 import { reducedMotion } from '../../lib/seasonal.js'
+import { trapTab, canTakeFocusBack } from '../../lib/focus-trap.js'
 import Icon from '../Icon.jsx'
 import { applyPose, buildMannequin, setGlow, themeColor, SEGMENTS } from './mannequin.ts'
 import { buildEquipment, EQUIPMENT_ANCHORS } from './equipment.ts'
@@ -29,6 +30,9 @@ export default function FormCoachViewer({ spec, title, onClose }: { spec: FormSp
   const slider = useRef<HTMLInputElement>(null)
   const ring = useRef<HTMLSpanElement>(null)
   const closeBtn = useRef<HTMLButtonElement>(null)
+  const box = useRef<HTMLDivElement>(null)
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
   const time = useRef(0)
   const [playing, setPlaying] = useState(() => !reducedMotion())
   const [speed, setSpeed] = useState(1)
@@ -40,11 +44,9 @@ export default function FormCoachViewer({ spec, title, onClose }: { spec: FormSp
   live.current.speed = speed
 
   // The breath, cue and ring for a moment of the rep; React re-renders only when the phase changes.
-  const show = (at: number) => {
-    const ph = phaseAt(spec, at)
+  const show = (ph: ReturnType<typeof phaseAt>) => {
     if (ring.current) ring.current.style.transform = `scale(${ringScale(ph.breath, ph.phase, ph.p)})`
     if (ph.phase !== live.current.phase) { live.current.phase = ph.phase; setInfo(ph) }
-    return ph
   }
 
   useEffect(() => {
@@ -73,9 +75,9 @@ export default function FormCoachViewer({ spec, title, onClose }: { spec: FormSp
 
     const palmL = new THREE.Vector3(), palmR = new THREE.Vector3(), q = new THREE.Quaternion()
     const TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2) // equipment.ts: dumbbell handle along z
-    const pose = (at: number) => {
+    const pose = (at: number, effort: number) => {
       applyPose(m, poseAt(spec, at))
-      setGlow(m, spec.primary, spec.secondary, phaseAt(spec, at).effort)
+      setGlow(m, spec.primary, spec.secondary, effort)
       m.root.updateMatrixWorld(true)
       m.joints.wristL.localToWorld(palmL.set(0, -SEGMENTS.hand, 0))
       m.joints.wristR.localToWorld(palmR.set(0, -SEGMENTS.hand, 0))
@@ -96,17 +98,17 @@ export default function FormCoachViewer({ spec, title, onClose }: { spec: FormSp
     }
 
     // Frame the whole rep: the body at both ends of it, and the equipment.
-    const box = new THREE.Box3()
-    for (const at of [0, spec.tempo.lower]) { pose(at); box.expandByObject(m.root) }
-    box.expandByObject(kit)
-    const sphere = box.getBoundingSphere(new THREE.Sphere())
+    const bounds = new THREE.Box3()
+    for (const at of [0, spec.tempo.lower]) { pose(at, 0); bounds.expandByObject(m.root) }
+    bounds.expandByObject(kit)
+    const sphere = bounds.getBoundingSphere(new THREE.Sphere())
     const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 60)
     const controls = new OrbitControls(camera, renderer.domElement)
     Object.assign(controls, { enableDamping: true, enablePan: false, minDistance: sphere.radius * 0.8, maxDistance: sphere.radius * 6 })
     controls.target.copy(sphere.center)
     // Fit the box's height and its widest floor extent, not the bounding sphere: a standing body is
     // tall and thin, and a sphere around it left it small on a phone held upright.
-    const size = box.getSize(new THREE.Vector3())
+    const size = bounds.getSize(new THREE.Vector3())
     const fit = () => {
       const tanV = Math.tan((camera.fov * Math.PI) / 360), tanH = tanV * camera.aspect
       const across = Math.max(size.x, size.z)
@@ -125,7 +127,9 @@ export default function FormCoachViewer({ spec, title, onClose }: { spec: FormSp
     }
     resize()
     look(spec.camera ?? 'front')
-    window.addEventListener('resize', resize)
+    // The stage, not the window: opening "Common mistakes" or turning the phone resizes it.
+    const watch = new ResizeObserver(resize)
+    watch.observe(host)
 
     let raf = 0, last = performance.now()
     const frame = (now: number) => {
@@ -136,8 +140,9 @@ export default function FormCoachViewer({ spec, title, onClose }: { spec: FormSp
         time.current = (time.current + dt * live.current.speed) % len
         if (slider.current) slider.current.value = String(time.current)
       }
-      pose(time.current)
-      show(time.current)
+      const ph = phaseAt(spec, time.current)
+      pose(time.current, ph.effort)
+      show(ph)
       controls.update()
       renderer.render(scene, camera)
     }
@@ -145,7 +150,7 @@ export default function FormCoachViewer({ spec, title, onClose }: { spec: FormSp
 
     return () => {
       cancelAnimationFrame(raf)
-      window.removeEventListener('resize', resize)
+      watch.disconnect()
       controls.dispose()
       // The mannequin's geometries are shared by every build (mannequin.ts); its materials are its own.
       m.root.traverse(o => { if (o instanceof THREE.Mesh) (o.material as THREE.Material).dispose() })
@@ -154,26 +159,35 @@ export default function FormCoachViewer({ spec, title, onClose }: { spec: FormSp
           if (c instanceof THREE.Mesh || c instanceof THREE.LineSegments) { c.geometry.dispose(); (c.material as THREE.Material).dispose() }
         })
       }
+      renderer.forceContextLoss() // iOS keeps only a few WebGL contexts alive
       renderer.dispose()
       renderer.domElement.remove()
     }
   }, [spec]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    const back = document.activeElement as HTMLElement | null
     closeBtn.current?.focus()
-    // Ahead of the sheet under us (Modals.jsx): Escape closes only this, and Tab is not pulled back
-    // into the sheet's focus trap.
+    // Ahead of the sheet under us (Modals.jsx): Escape closes only this, and Tab stays in here
+    // (lib/focus-trap.js) instead of going to the sheet's own trap.
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Tab') e.stopImmediatePropagation()
-      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); onClose() }
+      if (e.key === 'Tab') {
+        e.stopImmediatePropagation()
+        const to = trapTab(box.current, document.activeElement, e.shiftKey) as HTMLElement | null
+        if (to) { e.preventDefault(); to.focus() }
+      }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeRef.current() }
     }
     window.addEventListener('keydown', key, true)
-    return () => window.removeEventListener('keydown', key, true)
-  }, [onClose])
+    return () => {
+      window.removeEventListener('keydown', key, true)
+      if (canTakeFocusBack(back)) back!.focus() // back to the "3D form" button
+    }
+  }, [])
 
   const breath = { inhale: t('Inhale'), exhale: t('Exhale'), hold: t('Hold'), brace: t('Brace') }[info.breath]
   const views: [View, string][] = [['front', t('Front')], ['side', t('Side')], ['top', t('Top')]]
-  return createPortal(<div className="fc" role="dialog" aria-modal="true" aria-label={title}>
+  return createPortal(<div className="fc" ref={box} role="dialog" aria-modal="true" aria-label={title}>
     <div className="fc-top">
       <h2 className="fc-title">{title}</h2>
       <button ref={closeBtn} type="button" className="iconbtn" aria-label={t('Close')} onClick={onClose}><Icon name="xmark" /></button>
@@ -184,11 +198,14 @@ export default function FormCoachViewer({ spec, title, onClose }: { spec: FormSp
           {views.map(([v, label]) => <button key={v} type="button" className={view === v ? 'on' : ''} aria-pressed={view === v}
             onClick={() => { setView(v); live.current.look(v) }}>{label}</button>)}
         </div>
-        <div className={'fc-breath ' + info.breath} aria-live="polite">
-          <span className="fc-ring"><span ref={ring} /></span>
-          <b>{breath}</b>
+        {/* One live region for the breath and the cue, quiet while playing (it changes every second). */}
+        <div className="fc-live" aria-live={playing ? 'off' : 'polite'}>
+          <div className={'fc-breath ' + info.breath}>
+            <span className="fc-ring"><span ref={ring} /></span>
+            <b>{breath}</b>
+          </div>
+          {info.cue && <p className="fc-cue">{t(info.cue)}</p>}
         </div>
-        {info.cue && <p className="fc-cue">{t(info.cue)}</p>}
       </>}
     </div>
     {!failed && <div className="fc-panel">
@@ -197,7 +214,7 @@ export default function FormCoachViewer({ spec, title, onClose }: { spec: FormSp
           <Icon name={playing ? 'pause' : 'play'} />
         </button>
         <input ref={slider} type="range" min={0} max={len} step={0.01} defaultValue={0} aria-label={t('Rep position')}
-          onChange={e => { time.current = Number(e.currentTarget.value); setPlaying(false); show(time.current) }} />
+          onChange={e => { time.current = Number(e.currentTarget.value); setPlaying(false); show(phaseAt(spec, time.current)) }} />
       </div>
       <div className="chips fit fc-speeds" role="group" aria-label={t('Speed')}>
         {SPEEDS.map(s => <button key={s} type="button" className={'chip' + (speed === s ? ' on' : '')} aria-pressed={speed === s} onClick={() => setSpeed(s)}>{s}×</button>)}

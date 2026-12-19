@@ -7,13 +7,14 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import curl from './__fixtures__/curl.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-const gl = vi.hoisted(() => ({ fail: false, disposed: 0 }))
+const gl = vi.hoisted(() => ({ fail: false, disposed: 0, lost: 0 }))
 vi.mock('three', async orig => {
   const real = await orig<typeof import('three')>()
   class WebGLRenderer {
     domElement = document.createElement('canvas')
     constructor() { if (gl.fail) throw new Error('no WebGL') }
     setPixelRatio() {} setSize() {} render() {}
+    forceContextLoss() { gl.lost++ }
     dispose() { gl.disposed++ }
   }
   return { ...real, WebGLRenderer }
@@ -22,7 +23,7 @@ const { default: FormCoachViewer } = await import('./FormCoachViewer.tsx')
 
 let host: HTMLDivElement, root: Root, reduce = false
 beforeEach(() => {
-  Object.assign(gl, { fail: false, disposed: 0 }); reduce = false
+  Object.assign(gl, { fail: false, disposed: 0, lost: 0 }); reduce = false
   window.matchMedia = ((q: string) => ({ matches: reduce && q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
   host = document.createElement('div'); document.body.append(host); root = createRoot(host)
 })
@@ -73,9 +74,18 @@ test('the scrub slider pauses and shows that moment of the rep', () => {
   expect(document.body.textContent).toContain('Hold') // 2.2 s is the bottom of the rep
 })
 
-test('unmount disposes the renderer', () => {
+test('unmount frees the WebGL context and disposes the renderer', () => {
   open()
   act(() => root.unmount())
+  expect(gl.lost).toBe(1)
   expect(gl.disposed).toBe(1)
   root = createRoot(host)
+})
+
+test('Tab from the last control goes round to the first (Close)', () => {
+  open()
+  const last = button('1×')!
+  last.focus()
+  act(() => { last.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })) })
+  expect(document.activeElement).toBe(button('Close'))
 })

@@ -52,6 +52,7 @@ const capsule = (r: number, len: number) => {
   return g
 }
 const SPHERE = new THREE.SphereGeometry(1, 16, 12) // scaled per mesh into ellipsoids
+const REGION_SPHERE = new THREE.SphereGeometry(1, 24, 16) // smoother: a lit region's edge is what the eye follows
 
 const SIDED = new Set<Joint>(['shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'wristL', 'wristR', 'hipL', 'hipR', 'kneeL', 'kneeR', 'ankleL', 'ankleR'])
 // Raw three.js +x swings a hanging bone backward; these joints flip it so + is always flexion.
@@ -76,7 +77,7 @@ const REGIONS: Record<string, [string, V3, V3][]> = {
   'rear-delts': [['shoulder', [0.01, -0.02, -0.035], [0.045, 0.06, 0.03]]],
   'biceps': [['shoulder', [0, -0.15, 0.03], [0.035, 0.10, 0.03]]],
   'triceps': [['shoulder', [0, -0.14, -0.03], [0.038, 0.11, 0.032]]],
-  'forearm': [['elbow', [0, -0.09, 0], [0.042, 0.09, 0.042]]],
+  'forearm': [['elbow', [0, -0.105, 0], [0.047, 0.075, 0.047]]], // just outside the 0.038 capsule, not through it
   'quadriceps': [['hip', [0, -0.20, 0.04], [0.065, 0.17, 0.05]]],
   'hamstring': [['hip', [0, -0.21, -0.04], [0.06, 0.16, 0.045]]],
   'adductors': [['hip', [-0.045, -0.12, 0], [0.035, 0.11, 0.045]]],
@@ -143,14 +144,16 @@ export function buildMannequin(): Mannequin {
 
   const regions: Record<string, THREE.Mesh[]> = {}
   for (const id of MUSCLES) {
-    const mat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.75, metalness: 0, emissive: glow, emissiveIntensity: 0 })
+    // polygonOffset: a region drawn where it meets its limb wins the depth test instead of z-fighting.
+    const mat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.75, metalness: 0, emissive: glow, emissiveIntensity: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
     regions[id] = []
     for (const [base, [x, y, z], r] of REGIONS[id] ?? []) {
       for (const side of ['L', 'R'] as const) {
         const s = side === 'L' ? 1 : -1
         const parent = (base === 'chest' || base === 'spine' || base === 'pelvis') ? joints[base] : joints[`${base}${side}` as Joint]
-        const m = mesh(parent, SPHERE, [s * x, y, z], r, mat)
+        const m = mesh(parent, REGION_SPHERE, [s * x, y, z], r, mat)
         m.name = `${id}:${side}`
+        m.visible = false // shown only while lit (setGlow), so the body keeps a clean silhouette
         regions[id].push(m)
       }
     }
@@ -174,11 +177,11 @@ export function applyPose(m: Mannequin, pose: Pose): void {
   }
 }
 
-/** Light the trained muscles: primary 0.25 + 0.75 * effort, secondary 0.35x that, every other region 0. */
+/** Light the trained muscles: primary 0.25 + 0.75 * effort, secondary 0.35x that, every other region 0 and hidden. */
 export function setGlow(m: Mannequin, primary: string[], secondary: string[], effort: number): void {
   const p = 0.25 + 0.75 * effort
   for (const [id, meshes] of Object.entries(m.regions)) {
     const v = primary.includes(id) ? p : secondary.includes(id) ? 0.35 * p : 0
-    for (const mesh of meshes) (mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = v
+    for (const mesh of meshes) { (mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = v; mesh.visible = v > 0 }
   }
 }

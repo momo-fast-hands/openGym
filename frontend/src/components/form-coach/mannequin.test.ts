@@ -27,13 +27,15 @@ describe('mannequin', () => {
     expect(m.joints.kneeL.rotation.x).toBe(0)
     expect(JSON.stringify(pose)).toBe(copy)
   })
-  test('setGlow: primary 0.25+0.75*effort, secondary 0.35x, others 0', () => {
+  test('setGlow: primary 0.25+0.75*effort, secondary 0.35x, others 0 and hidden', () => {
     const m = buildMannequin()
     setGlow(m, ['abs'], [], 1)
     setGlow(m, ['chest'], ['triceps'], 1)
     expect(glowOf(m, 'chest')).toBeCloseTo(1, 9)
     expect(glowOf(m, 'triceps')).toBeCloseTo(0.35, 9)
     expect(glowOf(m, 'abs')).toBe(0)
+    for (const mesh of m.regions.abs!) expect(mesh.visible).toBe(false)
+    for (const mesh of m.regions.chest!) expect(mesh.visible).toBe(true)
     for (const mesh of m.regions.chest!) expect((mesh.material as THREE.MeshStandardMaterial).emissiveIntensity).toBeCloseTo(1, 9)
     setGlow(m, ['chest'], [], 0)
     expect(glowOf(m, 'chest')).toBeCloseTo(0.25, 9)

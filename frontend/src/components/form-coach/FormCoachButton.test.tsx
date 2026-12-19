@@ -31,3 +31,15 @@ test('"3D form" for one with a spec, and a tap opens the viewer', async () => {
   await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).not.toBeNull(), { timeout: 5000 })
   expect(loadFormSpec).toHaveBeenCalledWith('0314')
 })
+
+test('closing gives the focus back to the button', async () => {
+  act(() => root.render(<FormCoachButton ex={{ id: '0314' }} />))
+  const btn = host.querySelector('button')!
+  btn.focus()
+  await act(async () => { btn.click() })
+  await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).not.toBeNull(), { timeout: 5000 })
+  expect(document.activeElement).not.toBe(btn) // the viewer took it (its Close)
+  act(() => (document.querySelector('[role="dialog"] button[aria-label="Close"]') as HTMLButtonElement).click())
+  expect(document.querySelector('[role="dialog"]')).toBeNull()
+  expect(document.activeElement).toBe(btn)
+})
