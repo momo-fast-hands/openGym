@@ -55,6 +55,8 @@ export const EQUIPMENT_ANCHORS: Record<EquipmentKind, Anchors> = {
 
 /** The leg press sled's direction of travel (up the rails), a unit vector. */
 export const LEG_PRESS_RAILS: V3 = [0, Math.SQRT1_2, Math.SQRT1_2]
+/** Where the lever of a leg extension or leg curl pivots, as (y, z): the knee joint must sit on this axis. */
+export const KNEE_PIVOTS: Partial<Record<EquipmentKind, [number, number]>> = { 'leg-extension': [0.555, 0.345], 'lying-leg-curl': [0.84, -0.45] }
 /** The standing calf block's top surface: its height, and the z of its back edge (the heels hang off behind it). */
 export const CALF_BLOCK = { top: 0.1, backEdge: 0.08 }
 
@@ -198,18 +200,18 @@ export function buildEquipment(kind: EquipmentKind): THREE.Group {
     case 'leg-extension':
       seat(0.45, 0.05, 0.5); backrest(0.85, -0.22) // the seat's front edge at the backs of the knees
       dumbbells(pair(0.299, 0.446, 0.067), false) // seat handles
-      box(0.05, 0.555, 0.05, [-0.25, 0.2775, 0.345]) // the lever's post, its pivot on the knee's axis
+      { const [y, z] = KNEE_PIVOTS[kind]!; box(0.05, y, 0.05, [-0.25, y / 2, z]) } // the lever's post, its pivot on the knee's axis
       roller(0.1, 0.087) // in front of the shins, just above the ankles
       break
     case 'lying-leg-curl':
       box(0.32, 0.07, 1.2, [0, 0.72, 0.2], pad); post(0, 0.65, 0.685); post(0, -0.25, 0.685) // pad ends just before the knees
       dumbbells(pair(0.24, 0.68, 0.85), false) // handles under the front of the pad
       for (const s of [1, -1]) post(s * 0.24, 0.85, 0.66)
-      box(0.05, 0.84, 0.05, [-0.25, 0.42, -0.45]) // the lever's post, its pivot on the knee's axis
+      { const [y, z] = KNEE_PIVOTS[kind]!; box(0.05, y, 0.05, [-0.25, y / 2, z]) } // the lever's post, its pivot on the knee's axis
       roller(-0.1, 1.658) // on the backs of the lower legs, above the heels
       break
     case 'standing-calf': {
-      box(0.6, 0.1, 0.25, [0, 0.05, 0.205], frame) // block: the balls of the feet on its back edge, heels hanging off
+      box(0.6, 0.1, 0.25, [0, 0.05, 0.205], metal) // block (light, so it shows against the floor): the balls of the feet on its back edge, heels hanging off
       post(0.35, -0.2, 1.9); post(-0.35, -0.2, 1.9); box(0.76, 0.06, 0.06, [0, 1.9, -0.2])
       // Shoulder pads with handles, rising and falling with the lifter.
       const h = held('held', [0, 1.573, 0.23])

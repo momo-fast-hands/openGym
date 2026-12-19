@@ -3,7 +3,7 @@ import { test, expect, describe } from 'vitest'
 import * as THREE from 'three'
 import { SPECS, hasFormSpec, loadFormSpec } from '../../../components/form-coach/registry.ts'
 import { buildMannequin, applyPose } from '../../../components/form-coach/mannequin.ts'
-import { EQUIPMENT_ANCHORS, LEG_PRESS_RAILS, CALF_BLOCK } from '../../../components/form-coach/equipment.ts'
+import { EQUIPMENT_ANCHORS, LEG_PRESS_RAILS, CALF_BLOCK, KNEE_PIVOTS } from '../../../components/form-coach/equipment.ts'
 import { poseAt } from '../timeline.ts'
 import { MUSCLES } from '../../muscles.ts'
 import { builtinById } from '../../exercises.ts'
@@ -26,7 +26,7 @@ type V3 = [number, number, number]
 const CABLE_LINE: Partial<Record<EquipmentKind, 'vertical' | 'horizontal'>> = { 'lat-pulldown': 'vertical', 'seated-row': 'horizontal' }
 // World position of each side's joint at the top (t 0) and the bottom (middle of the bottom pause).
 // local = a point in the joint's frame (default its centre).
-function jointsAt(spec: FormSpec, key: 'top' | 'bottom' | number, joint: 'wrist' | 'ankle', local: V3 = [0, 0, 0]): Record<'L' | 'R', THREE.Vector3> {
+function jointsAt(spec: FormSpec, key: 'top' | 'bottom' | number, joint: 'wrist' | 'ankle' | 'knee', local: V3 = [0, 0, 0]): Record<'L' | 'R', THREE.Vector3> {
   const m = buildMannequin()
   applyPose(m, poseAt(spec, key === 'top' ? 0 : key === 'bottom' ? spec.tempo.lower + spec.tempo.bottom / 2 : key))
   m.root.updateMatrixWorld(true)
@@ -111,6 +111,13 @@ describe.each(specs.map(s => [s.id, s] as const))('spec %s', (id, spec) => {
       const d = a[side].clone().sub(new THREE.Vector3(...feet[side])), along = d.dot(rails)
       expect(along, side).toBeLessThan(-0.1) // the sled came down toward the lifter
       expect(d.addScaledVector(rails, -along).length(), side).toBeLessThan(0.05)
+    }
+  })
+  test.runIf(KNEE_PIVOTS[spec.equipment])('the knees sit on the machine pivot at the top and the bottom (2 cm)', () => {
+    const [y, z] = KNEE_PIVOTS[spec.equipment]!
+    for (const key of ['top', 'bottom'] as const) {
+      const k = jointsAt(spec, key, 'knee')
+      for (const side of ['L', 'R'] as const) expect(Math.hypot(k[side].y - y, k[side].z - z), `${key} ${side}`).toBeLessThan(0.02)
     }
   })
   test.runIf(spec.equipment === 'standing-calf')('the balls of the feet stay on the back edge of the block (3 cm)', () => {

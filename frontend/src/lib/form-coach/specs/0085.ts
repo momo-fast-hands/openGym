@@ -10,9 +10,10 @@ const spec: FormSpec = {
     top: { root: { y: 0.94, z: -0.049, pitch: 0 }, hipL: [10.9, 0, 2.8], kneeL: [15, 0, 0], ankleL: [4.1, 0, -2.7], hipR: [10.9, 0, 2.8], kneeR: [15, 0, 0], ankleR: [4.1, 0, -2.7], shoulderL: [10.5, 0, 3.6], elbowL: [3, 0, 0], wristL: [0, -90, 0], shoulderR: [10.5, 0, 3.6], elbowR: [3, 0, 0], wristR: [0, -90, 0] },
     // Halfway: hips travelling back, torso 37 degrees forward, bar still over the middle of the foot.
     mid: { root: { y: 0.924, z: -0.102, pitch: 37.5 }, hipL: [54.8, 0, 2.8], kneeL: [18, 0, 0], ankleL: [0.7, 0, -2.7], hipR: [54.8, 0, 2.8], kneeR: [18, 0, 0], ankleR: [0.7, 0, -2.7], shoulderL: [26.9, 0, 3.6], shoulderR: [26.9, 0, 3.6] },
-    // Bottom: hips pushed back, shins vertical, knees still soft (20 degrees), back flat with the torso
-    // 75 degrees forward, bar just below the knees and close to the shins, head in line with the back.
-    bottom: { root: { y: 0.894, z: -0.153, pitch: 75 }, hipL: [97.7, 0, 2.8], kneeL: [20, 0, 0], ankleL: [-2.7, 0, -2.6], hipR: [97.7, 0, 2.8], kneeR: [20, 0, 0], ankleR: [-2.7, 0, -2.6], shoulderL: [53.6, 0, 3.6], elbowL: [3, 0, 0], wristL: [0, -90, 0], shoulderR: [53.6, 0, 3.6], elbowR: [3, 0, 0], wristR: [0, -90, 0] },
+    // Bottom: hips pushed well back, shins about vertical, knees still soft (24 degrees), back flat with the
+    // torso 70 degrees forward, arms hanging about 12 degrees off vertical, bar just below the knees and close
+    // to the shins, head in line with the back.
+    bottom: { root: { y: 0.873, z: -0.222, pitch: 69.5 }, hipL: [99.3, 0, 2.8], kneeL: [24, 0, 0], ankleL: [-5.8, 0, -2.6], hipR: [99.3, 0, 2.8], kneeR: [24, 0, 0], ankleR: [-5.8, 0, -2.6], shoulderL: [55.9, 0, 3.6], elbowL: [3, 0, 0], wristL: [0, -90, 0], shoulderR: [55.9, 0, 3.6], elbowR: [3, 0, 0], wristR: [0, -90, 0] },
   },
   tempo: { lower: 3, bottom: 0.5, lift: 1.5, top: 0.5 },
   breath: { lower: 'brace', bottom: 'brace', lift: 'exhale', top: 'inhale' },
@@ -25,8 +26,8 @@ const spec: FormSpec = {
   ],
   hands: {
     top: { L: [0.225, 0.863, 0.066], R: [-0.225, 0.863, 0.066] },
-    bottom: { L: [0.225, 0.491, 0.110], R: [-0.225, 0.491, 0.110] },
+    bottom: { L: [0.225, 0.492, 0.100], R: [-0.225, 0.492, 0.100] },
   },
-  camera: 'side',
+  camera: 'angle', // raised three-quarter view: in Side the near plate hides the knees and the bar on the shins
 }
 export default spec

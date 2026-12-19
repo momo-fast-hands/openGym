@@ -17,19 +17,19 @@ Breathing on the leg extension, leg curl and calf raise: breathe in on the way b
 - [ ] Back and hips on the reclined pad (30 degrees up from flat), hands on the side handles. The body never moves; the sled rides the 45 degree rails under the feet.
 - [ ] Feet flat on the platform about hip width, heels down the whole rep.
 - [ ] Top: knees bent about 10 degrees (never locked).
-- [ ] Bottom: knees at 90 degrees and in line with the feet; it stops there, with the hips bent about 106 degrees, before the hips would curl up and the lower back leave the pad. Check this depth against your own: stop a little higher if your hips start to tuck.
+- [ ] Bottom: knees at 90 degrees and in line with the feet; it stops there, with the hips bent about 106 degrees, before the hips would curl up and the lower back leave the pad. Check this depth against your own: stop a little higher if your hips start to tuck. If your heels want to lift, place your feet higher on the plate.
 - [ ] Cues: "Brace and let the sled come down slowly, knees in line with your toes" / "Stop at about 90 degrees at the knee, before your hips curl off the seat" / "Push through your whole foot and breathe out" / "Keep a slight bend in your knees; breathe in and brace".
 - [ ] Mistakes: going so deep the hips roll up and the lower back leaves the pad; locking the knees hard; knees falling in.
 - [ ] Muscles: quads lit; glutes and adductors dim. (Front view looks into the foot plate; use Side.)
 
-## Romanian Deadlift (0085, barbell), side view
+## Romanian Deadlift (0085, barbell), raised three-quarter view (opens in it; the chips switch to Front, Side, Top)
 - [ ] Top: standing tall, knees soft (15 degrees), overhand grip just outside the thighs, bar against the thighs over the middle of the foot.
-- [ ] On the way down the hips travel back about 10 cm, the shins go vertical, the knees stay soft (20 degrees at the bottom; they never bend into a squat).
-- [ ] Bottom: back flat, torso 75 degrees forward, head in line with the back, bar just below the knees and close to the shins. Go only as far as your back stays flat (mid-shin if your hamstrings allow).
+- [ ] On the way down the hips travel back about 17 cm, the shins go about vertical (knees end up 4 cm behind the ankles), the knees stay soft (24 degrees at the bottom; they never bend into a squat).
+- [ ] Bottom: back flat, torso 70 degrees forward, head in line with the back, arms hanging about 12 degrees off vertical, bar just below the knees and close to the shins. Go only as far as your back stays flat (mid-shin if your hamstrings allow).
 - [ ] The bar travels straight up and down over the middle of the foot (within 2 cm in the 3D view).
 - [ ] Cues: "Brace, unlock your knees and push your hips back" / "Back flat, bar close to your legs; feel the stretch in your hamstrings" / "Drive your hips forward to stand tall, breathing out" / "Stand tall without leaning back; breathe in and brace".
 - [ ] Mistakes: rounding the back to reach lower; bar drifting away from the legs; bending the knees more and more until it becomes a squat.
-- [ ] Muscles: hamstrings lit; glutes and lower back dim. (In Side view the near plate hides the knees; turn the view a little with a finger to see the bar on the shins.)
+- [ ] Muscles: hamstrings lit; glutes and lower back dim.
 
 ## Leg Extension (0585, lever leg extension), side view
 - [ ] Seated upright against the back pad, backs of the knees at the seat's front edge, so the knees line up with the machine's pivot. Hands on the seat handles.

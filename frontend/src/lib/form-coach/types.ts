@@ -16,5 +16,5 @@ export interface FormSpec {
   mistakes: [string, string, string]
   // Wrist targets (world metres, same frame as EQUIPMENT_ANCHORS) in the top and bottom poses; tests check them.
   hands?: Partial<Record<'top' | 'bottom', { L?: [number, number, number]; R?: [number, number, number] }>>
-  camera?: 'front' | 'side' | 'top'
+  camera?: 'front' | 'side' | 'top' | 'angle' // angle: a raised three-quarter view, default-only (no chip)
 }

@@ -16,10 +16,10 @@ import { applyPose, buildMannequin, setGlow, themeColor, SEGMENTS } from './mann
 import { buildEquipment, EQUIPMENT_ANCHORS } from './equipment.ts'
 import './form-coach.css'
 
-type View = 'front' | 'side' | 'top'
+type View = 'front' | 'side' | 'top' | 'angle'
 const SPEEDS = [0.25, 0.5, 1]
 // Where each preset looks from, before scaling to fit: the mannequin faces +z, its left is +x.
-const VIEW_DIR: Record<View, [number, number, number]> = { front: [0, 0.12, 1], side: [1, 0.12, 0], top: [0, 1, 0.02] }
+const VIEW_DIR: Record<View, [number, number, number]> = { front: [0, 0.12, 1], side: [1, 0.12, 0], top: [0, 1, 0.02], angle: [1, 0.45, 0.8] } // angle: a spec's default only, no chip
 // The breathing ring's size: it fills on the way in and empties on the way out.
 const ringScale = (b: Breath, phase: Phase, p: number) =>
   b === 'inhale' ? 0.6 + 0.4 * p : b === 'exhale' ? 1 - 0.4 * p : phase === 'lower' || phase === 'bottom' ? 1 : 0.6
