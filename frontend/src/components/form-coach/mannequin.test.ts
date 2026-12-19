@@ -13,6 +13,26 @@ describe('mannequin', () => {
     const m = buildMannequin()
     for (const id of MUSCLES) expect(m.regions[id]?.length, id).toBeGreaterThanOrEqual(2)
   })
+  test('each muscle keeps a named region per side, hidden until lit; a secondary is paler than a primary', () => {
+    const m = buildMannequin()
+    for (const id of MUSCLES) {
+      for (const side of ['L', 'R']) expect(m.root.getObjectByName(`${id}:${side}`)?.visible, `${id}:${side}`).toBe(false)
+    }
+    setGlow(m, ['chest'], ['triceps'], 0)
+    const color = (id: string) => (m.regions[id]![0]!.material as THREE.MeshStandardMaterial).color
+    expect(color('chest').equals(color('triceps'))).toBe(false)
+  })
+  test('muscle heads lie on the skin: the pec within 2 cm of the chest front, the quads on the thigh', () => {
+    const m = buildMannequin()
+    const box = (name: string) => { const g = (m.root.getObjectByName(name) as THREE.Mesh).geometry; g.computeBoundingBox(); return g.boundingBox! }
+    const pec = box('chest:L') // chest frame: the ribcage front is ~0.105 m
+    expect(pec.max.z).toBeGreaterThan(0.09)
+    expect(pec.max.z).toBeLessThan(0.125)
+    expect(pec.min.x).toBeGreaterThan(0) // left pec stays on the left
+    const quad = box('quadriceps:R') // hip frame: thigh radius 0.084 tapering to 0.05
+    expect(quad.max.z).toBeLessThan(0.11)
+    expect(quad.min.y).toBeGreaterThan(-0.43)
+  })
   test('applyPose sets joint rotation in radians', () => {
     const m = buildMannequin()
     applyPose(m, { elbowL: [0, 0, 90] })

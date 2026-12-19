@@ -6121,6 +6121,8 @@ export default {
   "Front": "Front",
   "Side": "Side",
   "Top": "Top",
+  "3/4": "3/4",
+  "Three-quarter view": "Three-quarter view",
   "Inhale": "Inhale",
   "Exhale": "Exhale",
   "Brace": "Brace",
