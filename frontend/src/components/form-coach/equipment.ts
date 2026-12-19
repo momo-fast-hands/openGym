@@ -76,7 +76,7 @@ export const CALF_BLOCK = { top: 0.1, backEdge: 0.08 }
 // The machines' look: light powder-coated steel frames (they must read on the dark stage), dark upholstery
 // with rounded edges, chrome rods and bars, dark iron plates, black rubber grips.
 export function buildEquipment(kind: EquipmentKind, vBar = false): THREE.Group {
-  const frame = new THREE.MeshStandardMaterial({ color: '#7d828b', roughness: 0.45, metalness: 0.5 })
+  const frame = new THREE.MeshStandardMaterial({ color: '#d8dadd', roughness: 0.4, metalness: 0.3 }) // light frames, like the clips' machines
   const pad = new THREE.MeshStandardMaterial({ color: '#2e3138', roughness: 0.55, metalness: 0 })
   const metal = new THREE.MeshStandardMaterial({ color: '#c4c6cc', roughness: 0.3, metalness: 0.85 })
   const iron = new THREE.MeshStandardMaterial({ color: '#45474e', roughness: 0.5, metalness: 0.4 })

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// Clip mode: the exercise's own clip leads, the cues and breath follow its loop, and 360° switches to
-// the mannequin. A clip that won't load falls back to the mannequin.
+// The 360° figure leads; Clip switches to the exercise's own clip, the cues and breath follow its loop.
+// A clip that won't load falls back to the mannequin.
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -25,22 +25,25 @@ afterEach(() => { act(() => root.unmount()); document.body.innerHTML = '' })
 const open = () => act(() => root.render(<FormCoachViewer spec={curl} ex={{ id: '0314', gif: '0314.mp4' }} title="Curl" onClose={() => {}} />))
 const button = (name: string) => [...document.querySelectorAll('button')].find(b => (b.getAttribute('aria-label') || b.textContent) === name)
 const clip = () => document.querySelector<HTMLVideoElement>('video.fc-clip')
+const openClip = () => { open(); act(() => button('Clip')!.click()) }
 
-test('opens on the clip, with the body map, and 360° switches to the mannequin', () => {
+test('opens on the 360° figure with the cue under it, and Clip switches to the clip and back', () => {
   open()
+  expect(clip()).toBeNull()
+  expect(document.querySelector('.fc-view canvas')).not.toBeNull()
+  expect(document.querySelector('.fc-view .fc-cue')).toBeNull() // under the figure, not over it
+  expect(document.querySelector('.fc-stage > .fc-live .fc-cue')).not.toBeNull()
+  expect(document.querySelector('.fc-map')).not.toBeNull()
+  act(() => button('Clip')!.click())
   expect(clip()?.getAttribute('src')).toBe('/exercise-media/clip/0314.mp4')
   expect(button('Front')).toBeUndefined()
-  expect(document.querySelector('.fc-map')).not.toBeNull()
   act(() => button('360°')!.click())
   expect(clip()).toBeNull()
   expect(button('Front')).toBeTruthy()
-  expect(document.querySelector('.fc-stage canvas')).not.toBeNull()
-  act(() => button('Clip')!.click())
-  expect(clip()).not.toBeNull()
 })
 
 test('speed sets the clip rate, and the scrubber moves the clip to that moment of the rep', () => {
-  open()
+  openClip()
   const v = clip()!
   Object.defineProperty(v, 'duration', { value: 4, configurable: true })
   act(() => button('0.5×')!.click())
@@ -53,7 +56,7 @@ test('speed sets the clip rate, and the scrubber moves the clip to that moment o
 })
 
 test('a clip that fails to load falls back to the mannequin', () => {
-  open()
+  openClip()
   act(() => { clip()!.dispatchEvent(new Event('error')) })
   expect(clip()).toBeNull()
   expect(button('Front')).toBeTruthy()
@@ -63,7 +66,7 @@ test('a clip that had already failed when it mounted (its error unheard) still f
   const was = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'error')
   Object.defineProperty(HTMLMediaElement.prototype, 'error', { get: () => ({ code: 4 }), configurable: true })
   try {
-    open()
+    openClip()
     expect(clip()).toBeNull()
     expect(button('Front')).toBeTruthy()
   } finally {

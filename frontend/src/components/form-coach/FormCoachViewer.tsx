@@ -18,7 +18,7 @@ import { t } from '../../lib/i18n.js'
 import { reducedMotion } from '../../lib/seasonal.js'
 import { trapTab, canTakeFocusBack } from '../../lib/focus-trap.js'
 import Icon from '../Icon.jsx'
-import { applyPose, buildMannequin, setGlow, themeColor, SEGMENTS } from './mannequin.ts'
+import { applyPose, buildMannequin, setGlow, SEGMENTS } from './mannequin.ts'
 import { buildEquipment, EQUIPMENT_ANCHORS, LEVER_PIVOT } from './equipment.ts'
 import './form-coach.css'
 
@@ -57,7 +57,7 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
   const src = ex?.gif && !anim.still ? anim.sources[srcAt] : undefined
   const hasClip = Boolean(src && isVideoSrc(src))
   const clipSrc = useClipInMemory(hasClip ? src : null) as string | null
-  const [mode, setMode] = useState<'clip' | '3d'>(hasClip ? 'clip' : '3d')
+  const [mode, setMode] = useState<'clip' | '3d'>('3d') // the 360° figure leads; the clip is a tap away
   const clip = mode === 'clip' && hasClip
   const video = useRef<HTMLVideoElement>(null)
   // The next source, or the mannequin when none is left.
@@ -96,13 +96,13 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
     host.prepend(renderer.domElement)
 
-    // A studio: a warm key from the front, a cool fill from the other side, a rim from behind that
-    // outlines the figure against the dark stage, and a floor that fades into the background (fog).
-    const bg = themeColor('--bg', '#000000')
+    // A light studio, like the exercise clips: a warm key from the front, a cool fill from the other side,
+    // a soft rim from behind, and a pale floor that fades into the background (fog). Light in both themes.
+    const bg = '#f2f2f0'
     const scene = new THREE.Scene()
     scene.background = new THREE.Color(bg)
     const fog = scene.fog = new THREE.Fog(bg, 3, 8)
-    scene.add(new THREE.HemisphereLight('#ffffff', '#4a4a52', 0.9))
+    scene.add(new THREE.HemisphereLight('#ffffff', '#9a9a9e', 1.1))
     const key = new THREE.DirectionalLight('#fff4e6', 2.2)
     key.position.set(1.6, 3.2, 2.4)
     key.castShadow = true
@@ -111,13 +111,13 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
     key.shadow.normalBias = 0.02
     const fill = new THREE.DirectionalLight('#dce6ff', 0.7)
     fill.position.set(-2.5, 1.5, 1.5)
-    const rim = new THREE.DirectionalLight('#ffffff', 1.6)
+    const rim = new THREE.DirectionalLight('#ffffff', 0.8)
     rim.position.set(-1, 2.5, -3)
     scene.add(key, key.target, fill, rim)
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(12, 64), new THREE.MeshStandardMaterial({ color: themeColor('--surface-2', '#2c2c2e'), roughness: 1 }))
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(12, 64), new THREE.MeshStandardMaterial({ color: '#e6e6e3', roughness: 1 }))
     floor.rotation.x = -Math.PI / 2
     floor.receiveShadow = true
-    const grid = new THREE.GridHelper(24, 48, themeColor('--sep', '#48484a'), themeColor('--sep', '#48484a'))
+    const grid = new THREE.GridHelper(24, 48, '#c4c4c0', '#c4c4c0')
     grid.position.y = 0.001
     ;(grid.material as THREE.Material).transparent = true
     ;(grid.material as THREE.Material).opacity = 0.35
@@ -128,7 +128,7 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
     scene.add(m.root, kit)
     const held = (['held', 'heldL', 'heldR', 'heldFeet', 'heldShin'] as const).map(n => [n, kit.getObjectByName(n)] as const).filter(([, o]) => o)
     const pulleys = (EQUIPMENT_ANCHORS[spec.equipment].pulleys ?? []).map(p => new THREE.Vector3(...p))
-    const cables = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#b0b0b5' }))
+    const cables = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#5a5a60' }))
     // One pulley: the cable goes to the bar between the hands, to the left hand if only it holds kit (single-arm
     // D-handle), or to a rope's knot a little above the hands with a strand on to each hand (heldL and heldR on one pulley).
     const has = (n: string) => held.some(([k]) => k === n)
@@ -223,7 +223,7 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
     const controls = new OrbitControls(camera, renderer.domElement)
     Object.assign(controls, { enableDamping: true, enablePan: false, minDistance: sphere.radius * 0.8, maxDistance: sphere.radius * 6 })
     // The cue card covers the stage's foot and the view switch its head: the figure gets the band between them.
-    const CUE_BAND = 0.18, TOP_BAND = 0.08
+    const CUE_BAND = 0, TOP_BAND = 0.08 // the cue sits under the view now; the view chips still overlay the top
     const look = (v: View) => {
       const dir = new THREE.Vector3(...(v === 'side' ? SIDE_DIR[spec.equipment] ?? VIEW_DIR.side : VIEW_DIR[v])).normalize()
       const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), dir).normalize()
@@ -362,25 +362,25 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
       </div>}
       <button ref={closeBtn} type="button" className="iconbtn" aria-label={t('Close')} onClick={onClose}><Icon name="xmark" /></button>
     </div>
-    <div className={'fc-stage' + (clip ? ' clip' : '')} ref={stage}>
+    <div className="fc-stage">
       {clip ? (clipSrc && <video ref={video} key={clipSrc} className="fc-clip" src={clipSrc} muted loop playsInline disablePictureInPicture aria-label={title}
         onLoadedMetadata={e => { e.currentTarget.currentTime = repToClip(spec, time.current) * e.currentTarget.duration }}
         onError={clipFailed} />)
-        : null}
-      {failed && !clip ? <p className="fc-fail">{t("3D view isn't available on this device")}</p> : <>
-        {!clip && <div className="seg fc-views">
-          {views.map(([v, label]) => <button key={v} type="button" className={view === v ? 'on' : ''} aria-pressed={view === v} aria-label={v === 'rear' || v === 'angle' ? t('Three-quarter view') : undefined}
-            onClick={() => { setView(v); live.current.look(v) }}>{label}</button>)}
-        </div>}
-        {/* One live region for the breath and the cue, quiet while playing (it changes every second). */}
-        <div className="fc-live" aria-live={playing ? 'off' : 'polite'}>
-          <div className={'fc-breath ' + info.breath}>
-            <span className="fc-ring"><span ref={ring} /></span>
-            <b>{breath}</b>
+        : failed ? <p className="fc-fail">{t("3D view isn't available on this device")}</p>
+        : <div className="fc-view" ref={stage}>
+          <div className="seg fc-views">
+            {views.map(([v, label]) => <button key={v} type="button" className={view === v ? 'on' : ''} aria-pressed={view === v} aria-label={v === 'rear' || v === 'angle' ? t('Three-quarter view') : undefined}
+              onClick={() => { setView(v); live.current.look(v) }}>{label}</button>)}
           </div>
-          {info.cue && <p className="fc-cue">{t(info.cue)}</p>}
+        </div>}
+      {/* Under the clip or the figure, as one live region for the breath and the cue, quiet while playing (it changes every second). */}
+      {(clip || !failed) && <div className="fc-live" aria-live={playing ? 'off' : 'polite'}>
+        <div className={'fc-breath ' + info.breath}>
+          <span className="fc-ring"><span ref={ring} /></span>
+          <b>{breath}</b>
         </div>
-      </>}
+        {info.cue && <p className="fc-cue">{t(info.cue)}</p>}
+      </div>}
     </div>
     {(clip || !failed) && <div className="fc-panel">
       <div className="fc-play">

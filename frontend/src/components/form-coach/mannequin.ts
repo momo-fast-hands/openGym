@@ -36,15 +36,8 @@ export const SEGMENTS = {
 
 export type Mannequin = { root: THREE.Group; joints: Record<Joint, THREE.Object3D>; regions: Record<string, THREE.Mesh[]> }
 
-const FALLBACK = { body: '#bdb6ac', glow: '#30d158' }
-// Theme colours from the app's CSS variables, once per build; tests and SSR have no computed style.
-export function themeColor(cssVar: string, fallback: string): string {
-  try {
-    const v = getComputedStyle(document.documentElement).getPropertyValue(cssVar).trim()
-    return /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(v) ? v : fallback
-  } catch { return fallback }
-}
-
+// The look of the exercise clips: pale skin, dark shorts and hair, the working muscles in anatomy red.
+const LOOK = { skin: '#ecd2bf', shorts: '#4d5057', hair: '#3a3634', muscle: '#c8402f' }
 type V3 = [number, number, number]
 // Body parts are lathed from a radius profile ([y, radius] pairs, metres, in the part's joint frame) and
 // shared by every build: a smooth spline through the profile, rounded caps at both ends.
@@ -226,9 +219,9 @@ function belly(parent: THREE.Object3D, skin: THREE.Object3D[], s: number, [, fro
 }
 
 export function buildMannequin(): Mannequin {
-  const bodyColor = FALLBACK.body // a light warm grey that reads on both the dark and the light stage
-  const glow = themeColor('--acc', FALLBACK.glow) // the body map's colour
-  const body = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.78, metalness: 0 })
+  const body = new THREE.MeshStandardMaterial({ color: LOOK.skin, roughness: 0.7, metalness: 0 })
+  const shorts = new THREE.MeshStandardMaterial({ color: LOOK.shorts, roughness: 0.9, metalness: 0 })
+  const hair = new THREE.MeshStandardMaterial({ color: LOOK.hair, roughness: 0.95, metalness: 0 })
   const root = new THREE.Group()
   root.name = 'mannequin'
   const mover = new THREE.Group() // carries Pose.root
@@ -262,15 +255,16 @@ export function buildMannequin(): Mannequin {
   const neck = joint('neck', chest, 0, 0.22)
   const head = joint('head', neck, 0, 0.08)
   // Torso: hips, a narrower waist, then a ribcage that widens to the shoulders; flattened front to back.
-  mesh(pelvis, lathe([[-0.13, 0.1], [-0.07, 0.142], [0, 0.148], [0.07, 0.134], [0.13, 0.128]]), [0, 0, 0], [1, 1, 0.7])
-  mesh(pelvis, SPHERE, [0.068, -0.065, -0.06], [0.074, 0.08, 0.055]) // buttocks
-  mesh(pelvis, SPHERE, [-0.068, -0.065, -0.06], [0.074, 0.08, 0.055])
+  mesh(pelvis, lathe([[-0.13, 0.1], [-0.07, 0.142], [0, 0.148], [0.07, 0.134], [0.13, 0.128]]), [0, 0, 0], [1, 1, 0.7], shorts)
+  mesh(pelvis, SPHERE, [0.068, -0.065, -0.06], [0.074, 0.08, 0.055], shorts) // buttocks
+  mesh(pelvis, SPHERE, [-0.068, -0.065, -0.06], [0.074, 0.08, 0.055], shorts)
   mesh(spine, lathe([[-0.03, 0.132], [0.07, 0.122], [0.15, 0.128], [0.22, 0.14]]), [0, 0, 0], [1, 1, 0.66])
   mesh(chest, lathe([[-0.06, 0.135], [0.02, 0.15], [0.11, 0.175], [0.18, 0.172], [0.225, 0.11], [0.245, 0.06]]), [0, 0, 0], [1, 1, 0.6])
   for (const s of [1, -1]) mesh(chest, SPHERE, [s * 0.12, 0.185, -0.005], [0.085, 0.045, 0.065], body, [0, 0, s * -14]) // the yoke from neck to shoulder, so the arms don't hang off balls
   mesh(neck, lathe([[-0.06, 0.068], [0.02, 0.052], [0.09, 0.048]]), [0, 0, 0])
   mesh(head, SPHERE, [0, 0.125, -0.005], [0.088, 0.105, 0.1]) // cranium
   mesh(head, SPHERE, [0, 0.065, 0.035], [0.066, 0.06, 0.07]) // jaw and chin
+  mesh(head, SPHERE, [0, 0.145, -0.02], [0.092, 0.092, 0.096], hair, [-12, 0, 0]) // short hair over the crown and back
   mesh(head, SPHERE, [0, 0.1, 0.1], [0.016, 0.026, 0.022]) // nose: which way the head faces
   for (const s of [1, -1]) mesh(head, SPHERE, [s * 0.088, 0.105, -0.005], [0.014, 0.028, 0.02]) // ears
 
@@ -291,6 +285,7 @@ export function buildMannequin(): Mannequin {
     const kn = joint(`knee${side}`, hip, 0, -S.thigh)
     const an = joint(`ankle${side}`, kn, 0, -S.shin)
     mesh(hip, lathe([[0.01, 0.084], [-0.08, 0.08], [-0.25, 0.066], [-0.4, 0.05]]), [0, 0, 0])
+    mesh(hip, lathe([[0.01, 0.09], [-0.08, 0.086], [-0.16, 0.08]]), [0, 0, 0], undefined, shorts) // the shorts' legs
     mesh(kn, SPHERE, [0, 0, 0.005], [0.052, 0.054, 0.054])
     mesh(kn, lathe([[0, 0.05], [-0.09, 0.054], [-0.2, 0.044], [-0.36, 0.031], [-0.4, 0.03]]), [0, 0, -0.005])
     mesh(an, SPHERE, [0, -0.005, 0], [0.032, 0.035, 0.035])
@@ -304,11 +299,11 @@ export function buildMannequin(): Mannequin {
   const skinOf = (...js: THREE.Object3D[]) => js.flatMap(j => j.children.filter(c => c instanceof THREE.Mesh))
   const trunk = skinOf(joints.pelvis, joints.spine, joints.chest, joints.neck)
   const regions: Record<string, THREE.Mesh[]> = {}
-  const strong = new THREE.Color(glow), soft = new THREE.Color(bodyColor).lerp(strong, 0.45)
+  const strong = new THREE.Color(LOOK.muscle), soft = new THREE.Color(LOOK.skin).lerp(strong, 0.45)
   const tex = fibreTexture()
   for (const id of MUSCLES) {
     // polygonOffset: a head drawn where it meets the skin wins the depth test instead of z-fighting.
-    const mat = new THREE.MeshStandardMaterial({ color: strong, roughness: 0.45, metalness: 0, emissive: glow, emissiveIntensity: 0, map: tex, emissiveMap: tex, bumpMap: tex, bumpScale: 1.5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
+    const mat = new THREE.MeshStandardMaterial({ color: strong, roughness: 0.45, metalness: 0, emissive: LOOK.muscle, emissiveIntensity: 0, map: tex, emissiveMap: tex, bumpMap: tex, bumpScale: 1.5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
     mat.userData = { strong, soft } // setGlow: the full accent for a primary muscle, a paler one for a secondary
     regions[id] = []
     const heads = HEADS[id] ?? []
