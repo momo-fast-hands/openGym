@@ -67,13 +67,13 @@ export default function FormCoachViewer({ spec, title, onClose }: { spec: FormSp
     const m = buildMannequin()
     const kit = buildEquipment(spec.equipment)
     scene.add(m.root, kit)
-    const held = (['held', 'heldL', 'heldR'] as const).map(n => [n, kit.getObjectByName(n)] as const).filter(([, o]) => o)
+    const held = (['held', 'heldL', 'heldR', 'heldFeet', 'heldShin'] as const).map(n => [n, kit.getObjectByName(n)] as const).filter(([, o]) => o)
     const pulleys = (EQUIPMENT_ANCHORS[spec.equipment].pulleys ?? []).map(p => new THREE.Vector3(...p))
     const cables = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#b0b0b5' }))
     cables.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pulleys.length * 6), 3))
     scene.add(cables)
 
-    const palmL = new THREE.Vector3(), palmR = new THREE.Vector3(), q = new THREE.Quaternion()
+    const palmL = new THREE.Vector3(), palmR = new THREE.Vector3(), ankleL = new THREE.Vector3(), ankleR = new THREE.Vector3(), q = new THREE.Quaternion()
     const TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2) // equipment.ts: dumbbell handle along z
     const pose = (at: number, effort: number) => {
       applyPose(m, poseAt(spec, at))
@@ -84,6 +84,11 @@ export default function FormCoachViewer({ spec, title, onClose }: { spec: FormSp
       // Held kit follows the hands (the kit group sits at the origin, so world = its local frame).
       for (const [name, o] of held) {
         if (name === 'held') { o!.position.copy(palmL).add(palmR).multiplyScalar(0.5); continue }
+        if (name === 'heldFeet' || name === 'heldShin') { // equipment.ts: leg kit follows the ankles' midpoint
+          o!.position.copy(m.joints.ankleL.getWorldPosition(ankleL)).add(m.joints.ankleR.getWorldPosition(ankleR)).multiplyScalar(0.5)
+          if (name === 'heldShin') m.joints.kneeL.getWorldQuaternion(o!.quaternion)
+          continue
+        }
         const side = name === 'heldL' ? 'L' : 'R'
         o!.position.copy(side === 'L' ? palmL : palmR)
         o!.quaternion.copy(m.joints[`wrist${side}`].getWorldQuaternion(q)).multiply(TURN)

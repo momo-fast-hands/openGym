@@ -72,7 +72,7 @@ describe('equipment', () => {
     }
   })
   test('kit that moves with the hands is a held child', () => {
-    const names = (k: EquipmentKind) => ['held', 'heldL', 'heldR'].filter(n => buildEquipment(k).getObjectByName(n))
+    const names = (k: EquipmentKind) => ['held', 'heldL', 'heldR', 'heldFeet', 'heldShin'].filter(n => buildEquipment(k).getObjectByName(n))
     expect(names('incline-bench')).toEqual(['heldL', 'heldR'])
     expect(names('chest-press')).toEqual(['heldL', 'heldR'])
     expect(names('flat-bench')).toEqual(['held'])
@@ -80,5 +80,10 @@ describe('equipment', () => {
     expect(names('lat-pulldown')).toEqual(['held'])
     expect(names('seated-row')).toEqual(['held'])
     expect(names('reverse-fly-machine')).toEqual(['heldL', 'heldR'])
+    expect(names('hack-squat')).toEqual(['held'])
+    expect(names('standing-calf')).toEqual(['held'])
+    expect(names('leg-press-45')).toEqual(['heldL', 'heldR', 'heldFeet'])
+    expect(names('leg-extension')).toEqual(['heldL', 'heldR', 'heldShin'])
+    expect(names('lying-leg-curl')).toEqual(['heldL', 'heldR', 'heldShin'])
   })
 })
