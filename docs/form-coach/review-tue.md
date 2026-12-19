@@ -14,7 +14,7 @@ For the pulls, "top" is the squeezed end (where each rep starts) and "bottom" is
 - [ ] Muscles: lats lit; upper back and biceps dim. (Front view looks through the machine column; use Side.)
 
 ## Chest-Supported Row (9698, dumbbell chest supported row), side view
-- [ ] Face down on the 35 degree incline bench, chest on the top of the pad, head over the end, standing astride the bench with feet wide and knees bent. Check this stance looks like your gym's setup.
+- [ ] Face down on the 35 degree incline bench (set yours to 30-45), chest on the top of the pad, head over the end. Standing astride the end of the bench, feet flat about shoulder width apart, knees slightly bent (about 24 degrees) and roughly over the feet, legs leaning into the bench. The thighs pass close to the pad's sides, as real ones press against it.
 - [ ] Stretch: arms hang straight down from the shoulders (elbows about 5 degrees), palms facing in.
 - [ ] Squeeze: elbows driven back to torso level, about 20 degrees out from the body, forearms vertical, dumbbells beside the lower ribs; the dumbbells travel back toward the hips.
 - [ ] Chest stays on the pad the whole rep.
@@ -26,7 +26,7 @@ For the pulls, "top" is the squeezed end (where each rep starts) and "bottom" is
 - [ ] Feet on the foot plate, knees soft (about 48 degrees).
 - [ ] Squeeze: torso upright, handle at the lower ribs, elbows back past the torso and close to the sides.
 - [ ] Stretch: arms straight toward the stack, torso hinged about 12 degrees forward from the hips with a flat back (a small lean, not a swing).
-- [ ] The handle and cable stay level through the rep.
+- [ ] The pulley sits at grip height, so the cable runs level at the stretch and stays within a few degrees of level through the rep; the handle stays level.
 - [ ] Cues: "Let the handle pull your arms forward slowly" / "Arms long, lean forward a little and feel your back stretch" / "Sit tall and lead with your elbows to your lower ribs" / "Squeeze your shoulder blades together" (1 s squeeze).
 - [ ] Mistakes: rocking the torso; pulling with the arms and shrugging; rounding the lower back at the stretch.
 - [ ] Muscles: upper back and lats lit; rear delts and biceps dim.

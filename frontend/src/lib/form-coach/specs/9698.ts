@@ -2,8 +2,9 @@
 import type { FormSpec, Pose } from '../types.ts'
 
 // Face down on the 35 degree incline pad (pelvis turned 180 so the chest faces the pad), chest at the top
-// edge and head over it, standing astride the bench with feet wide.
-const body: Pose = { root: { y: 0.772, z: -0.265, pitch: -55 }, pelvis: [0, 180, 0], hipL: [78.6, 43.5, 48.9], kneeL: [41.6, 0, 0], ankleL: [21.8, 0, 0], hipR: [78.6, 43.5, 48.9], kneeR: [41.6, 0, 0], ankleR: [21.8, 0, 0] }
+// edge and head over it, standing astride the end of the bench: feet flat about shoulder width apart,
+// knees slightly bent (about 24 degrees), legs leaning into the bench.
+const body: Pose = { root: { y: 0.818, z: -0.33, pitch: -55 }, pelvis: [0, 180, 0], hipL: [179.4, 42.4, 149.4], kneeL: [23.5, 0, 0], ankleL: [-14.9, 0, 0], hipR: [179.4, 42.4, 149.4], kneeR: [23.5, 0, 0], ankleR: [-14.9, 0, 0] }
 
 const spec: FormSpec = {
   id: '9698',
@@ -24,8 +25,8 @@ const spec: FormSpec = {
     'Shrugging the shoulders up toward the ears',
   ],
   hands: {
-    top: { L: [-0.293, 0.781, -0.368], R: [0.293, 0.781, -0.368] },
-    bottom: { L: [-0.19, 0.482, -0.646], R: [0.19, 0.482, -0.646] }
+    top: { L: [-0.293, 0.827, -0.433], R: [0.293, 0.827, -0.433] },
+    bottom: { L: [-0.19, 0.528, -0.711], R: [0.19, 0.528, -0.711] },
   },
   camera: 'side',
 }

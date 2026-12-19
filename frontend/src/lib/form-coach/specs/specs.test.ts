@@ -17,6 +17,7 @@ const FIXED_HANDLES: Partial<Record<EquipmentKind, 'top' | 'bottom'>> = {
   'chest-press': 'top', 'shoulder-press': 'top', 'lat-pulldown': 'bottom', 'seated-row': 'bottom', 'reverse-fly-machine': 'bottom',
 }
 type V3 = [number, number, number]
+const CABLE_LINE: Partial<Record<EquipmentKind, 'vertical' | 'horizontal'>> = { 'lat-pulldown': 'vertical', 'seated-row': 'horizontal' }
 // World position of each side's joint at the top (t 0) and the bottom (middle of the bottom pause).
 function jointsAt(spec: FormSpec, key: 'top' | 'bottom', joint: 'wrist' | 'ankle'): Record<'L' | 'R', THREE.Vector3> {
   const m = buildMannequin()
@@ -77,6 +78,13 @@ describe.each(specs.map(s => [s.id, s] as const))('spec %s', (id, spec) => {
       const a = jointsAt(spec, key, 'ankle')
       for (const side of ['L', 'R'] as const) expect(off(a[side], feet[side]), `${key} ${side}`).toBeLessThan(0.05)
     }
+  })
+  // The cable runs the way the machine pulls: down from overhead on a pulldown, level on a seated row.
+  test.runIf(CABLE_LINE[spec.equipment])('the cable from the pulley to the hands runs the right way at the stretch (20 degrees)', () => {
+    const w = jointsAt(spec, 'bottom', 'wrist'), mid = w.L.clone().add(w.R).multiplyScalar(0.5)
+    const d = mid.sub(new THREE.Vector3(...EQUIPMENT_ANCHORS[spec.equipment].pulleys![0]!)).normalize()
+    const fromVertical = Math.acos(Math.abs(d.y)) * 180 / Math.PI
+    expect(CABLE_LINE[spec.equipment] === 'vertical' ? fromVertical : 90 - fromVertical).toBeLessThan(20)
   })
   test.runIf(FIXED_HANDLES[spec.equipment])('the wrists start on the machine handle anchors (5 cm)', () => {
     const key = FIXED_HANDLES[spec.equipment]!, handles = EQUIPMENT_ANCHORS[spec.equipment].handles!

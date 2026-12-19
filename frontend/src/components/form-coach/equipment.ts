@@ -19,13 +19,13 @@ type Pair = { L: V3; R: V3 } // L = lifter's left = +x
 export type Anchors = { seat?: V3; handles?: Pair; feet?: Pair; pulleys?: V3[] }
 
 const pair = (x: number, y: number, z: number): Pair => ({ L: [x, y, z], R: [-x, y, z] })
-const FEET_PRONE: V3 = [0.3, 0.08, 0.1]
+const FEET_PRONE: V3 = [0.28, 0.08, 0.04]
 
 export const EQUIPMENT_ANCHORS: Record<EquipmentKind, Anchors> = {
   'flat-bench': { seat: [0, 0.55, 0], feet: pair(0.25, 0.08, 0.55) },
   'incline-bench': { seat: [0, 0.58, 0.05], feet: pair(0.25, 0.08, 0.6) },
   // The same 35 degree bench, lain on face down (chest-supported row): the lifter faces -z, so their
-  // left foot is at -x. Standing astride the bench, feet wide on the floor.
+  // left foot is at -x. Standing astride the end of the bench, feet flat about shoulder width apart, knees slightly bent.
   'incline-bench-prone': { feet: { L: [-FEET_PRONE[0], FEET_PRONE[1], FEET_PRONE[2]], R: FEET_PRONE } },
   // The back pad at 55 degrees (incline curl): the arms can hang straight down without the shoulder
   // forced to the end of its range, as it would be on the 35 degree pad.
@@ -35,7 +35,7 @@ export const EQUIPMENT_ANCHORS: Record<EquipmentKind, Anchors> = {
   'cable-stack-high': { pulleys: [[0, 2.0, 0.55]] },
   'cable-stack-low': { handles: pair(0.15, 0.8, 0.25), pulleys: [[0, 0.15, 0.55]] },
   'lat-pulldown': { seat: [0, 0.55, 0], handles: pair(0.354, 1.533, 0.007), feet: pair(0.15, 0.08, 0.45), pulleys: [[0, 2.25, 0.15]] }, // wrists at the stretch, arms nearly straight (the shoulders can't shrug here)
-  'seated-row': { seat: [0, 0.48, 0], handles: pair(0.079, 0.834, 0.636), feet: pair(0.15, 0.3, 0.75), pulleys: [[0, 0.5, 1.0]] }, // wrists at the stretch, arms straight
+  'seated-row': { seat: [0, 0.48, 0], handles: pair(0.079, 0.834, 0.636), feet: pair(0.15, 0.3, 0.75), pulleys: [[0, 0.8, 1.0]] }, // wrists at the stretch, arms straight; pulley at grip height so the cable runs level
   'reverse-fly-machine': { seat: [0, 0.55, 0], handles: pair(0.135, 0.994, 0.666), feet: pair(0.15, 0.08, 0.35) }, // wrists at the stretch, arms in front at shoulder height
   'hack-squat': { feet: pair(0.15, 0.2, 0.1) },
   'leg-press-45': { seat: [0, 0.5, 0], feet: pair(0.15, 1.05, 0.85) },
@@ -138,7 +138,7 @@ export function buildEquipment(kind: EquipmentKind): THREE.Group {
     case 'seated-row':
       box(0.32, 0.07, 0.7, [0, 0.4, 0.1], pad); post(0, 0.1, 0.37)
       box(0.4, 0.3, 0.05, [0, 0.3, 0.78], frame, -0.35) // foot plate
-      column(0, 1.0, 1.6, 0.5)
+      column(0, 1.0, 1.6, 0.8)
       { // close-grip V handle on the cable end: a crossbar and two upright grips, moved with the hands
         const h = held('held', [0, 0.85, 0.55])
         cyl(0.015, 0.12, [0, 0, 0], metal, false, h)

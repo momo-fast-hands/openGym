@@ -49,6 +49,12 @@ describe('timeline', () => {
     expect(poseAt(m, 3.2).elbowL).toEqual([90, 20, 0])
     expect(poseAt(m, 0.75).elbowL![0]).toBeLessThan(10) // between top and mid, not toward bottom
   })
+  test('a joint the mid pose leaves out blends straight from top to bottom (no snap halfway)', () => {
+    const m: FormSpec = { ...spec, poses: { ...spec.poses, mid: { elbowL: [10, 0, 0] } } }
+    const plain = poseAt(spec, 1.5)
+    expect(poseAt(m, 1.5).root!.y).toBeCloseTo(plain.root!.y, 9)
+    for (const t of [1.4, 1.6]) expect(poseAt(m, t).root!.y).toBeCloseTo(poseAt(spec, t).root!.y, 9)
+  })
   test('missing joint is held', () => {
     expect(poseAt(spec, 1.5).kneeL).toEqual([10, 0, 0])
     expect(poseAt(spec, 1.5).hipL).toEqual([40, 0, 0])
