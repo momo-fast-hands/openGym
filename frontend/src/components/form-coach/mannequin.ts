@@ -21,6 +21,7 @@
 // applyPose never mutates the pose it is given (timeline.poseAt may hand out the spec's own arrays).
 import * as THREE from 'three'
 import type { Joint, Pose } from '../../lib/form-coach/types.ts'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { MUSCLES } from '../../lib/muscles.ts'
 
 /** Bone lengths and joint offsets in metres, for twoBoneIK and for placing the body on equipment. */
@@ -64,31 +65,164 @@ const SIDED = new Set<Joint>(['shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'wri
 // Raw three.js +x swings a hanging bone backward; these joints flip it so + is always flexion.
 const FLIP_X = new Set<Joint>(['shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'wristL', 'wristR', 'hipL', 'hipR', 'ankleL', 'ankleR'])
 
-// Muscle regions: id -> [joint side-less name, position, ellipsoid radii, rotation in degrees?]. Positions are
-// for the LEFT (+x) side in the parent joint's frame; the right side mirrors x (and the y/z turns).
-// Each sits a few millimetres proud of the body so a lit muscle reads as a shape on it, not a stain.
-const REGIONS: Record<string, [string, V3, V3, V3?][]> = {
-  'trapezius': [['chest', [0.06, 0.205, -0.025], [0.08, 0.035, 0.055], [0, 0, -22]]],
-  'chest': [['chest', [0.075, 0.115, 0.07], [0.08, 0.062, 0.042], [0, 0, -12]]], // the fan from breastbone to armpit
-  'upper-back': [['chest', [0.065, 0.12, -0.07], [0.075, 0.075, 0.04]]],
-  'lats': [['chest', [0.105, -0.01, -0.055], [0.05, 0.145, 0.05], [0, 0, -22]]], // a wing from the armpit down to the lower back
-  'serratus': [['chest', [0.135, 0.03, 0.045], [0.032, 0.055, 0.035]]],
-  'abs': [['spine', [0.035, 0.10, 0.068], [0.036, 0.115, 0.03]]],
-  'obliques': [['spine', [0.1, 0.08, 0.025], [0.04, 0.085, 0.06]]],
-  'lower-back': [['spine', [0.04, 0.07, -0.068], [0.036, 0.095, 0.03]]],
-  'gluteal': [['pelvis', [0.075, -0.065, -0.07], [0.082, 0.088, 0.06]]],
-  'hip-flexors': [['pelvis', [0.075, -0.03, 0.075], [0.04, 0.06, 0.03]]],
-  'front-delts': [['shoulder', [0.012, -0.035, 0.035], [0.046, 0.07, 0.034]]],
-  'side-delts': [['shoulder', [0.045, -0.04, 0], [0.034, 0.07, 0.048]]],
-  'rear-delts': [['shoulder', [0.012, -0.035, -0.035], [0.046, 0.07, 0.034]]],
-  'biceps': [['shoulder', [0, -0.15, 0.025], [0.037, 0.095, 0.034]]],
-  'triceps': [['shoulder', [0, -0.135, -0.025], [0.041, 0.11, 0.036]]],
-  'forearm': [['elbow', [0, -0.085, 0.004], [0.044, 0.085, 0.044]]],
-  'quadriceps': [['hip', [0, -0.19, 0.035], [0.072, 0.175, 0.058]], ['hip', [-0.03, -0.34, 0.035], [0.036, 0.055, 0.036]]], // + the teardrop above the knee
-  'hamstring': [['hip', [0, -0.215, -0.035], [0.064, 0.165, 0.052]]],
-  'adductors': [['hip', [-0.045, -0.12, 0], [0.04, 0.11, 0.05]]],
-  'calves': [['knee', [0, -0.11, -0.025], [0.05, 0.1, 0.045]]],
-  'tibialis': [['knee', [0.012, -0.15, 0.03], [0.022, 0.12, 0.024]]],
+// Muscle heads, so a lit muscle reads as anatomy rather than a lump: each head is a belly swept from its
+// origin to its insertion, tapering into a tendon at both ends, snapped onto the body's surface along `out`
+// so it follows the body's curve, and striped along its length like muscle fibres.
+// [parent joint without side, from, to, width, thickness, out, profile?]: points for the LEFT (+x) side in the
+// parent joint's frame (the right side mirrors x), metres. profile < 1 makes a blunter belly (the abs' blocks).
+type Head = [string, V3, V3, number, number, V3, number?]
+const F: V3 = [0, 0, 1], BK: V3 = [0, 0, -1]
+const HEADS: Record<string, Head[]> = {
+  'trapezius': [
+    ['chest', [0.02, 0.29, -0.03], [0.165, 0.205, -0.01], 0.085, 0.02, [0.2, 0.8, -0.5]], // upper: neck to shoulder
+    ['chest', [0.01, 0.2, -0.08], [0.16, 0.19, -0.03], 0.076, 0.015, [0, 0.3, -1]],
+    ['chest', [0.01, 0.04, -0.1], [0.1, 0.16, -0.08], 0.068, 0.013, BK], // lower, up to the shoulder blade
+  ],
+  'chest': [ // pec major: a fan from collarbone and breastbone, converging on the upper arm
+    ['chest', [0.04, 0.205, 0.08], [0.16, 0.16, 0.06], 0.068, 0.018, F],
+    ['chest', [0.012, 0.16, 0.1], [0.16, 0.15, 0.06], 0.076, 0.022, F],
+    ['chest', [0.012, 0.11, 0.1], [0.16, 0.14, 0.06], 0.076, 0.025, F],
+    ['chest', [0.03, 0.055, 0.1], [0.155, 0.13, 0.06], 0.068, 0.02, F],
+  ],
+  'upper-back': [
+    ['chest', [0.01, 0.15, -0.1], [0.085, 0.07, -0.1], 0.068, 0.015, BK], // rhomboids
+    ['chest', [0.06, 0.13, -0.1], [0.155, 0.155, -0.05], 0.076, 0.018, [0.3, 0, -1]], // infraspinatus
+    ['chest', [0.09, 0.05, -0.09], [0.155, 0.12, -0.04], 0.051, 0.018, [0.5, 0, -0.85]], // teres major
+  ],
+  'lats': [ // a wing from the spine and hip up into the armpit
+    ['chest', [0.03, 0.08, -0.1], [0.155, 0.12, -0.03], 0.068, 0.015, BK],
+    ['chest', [0.03, -0.03, -0.1], [0.155, 0.11, -0.03], 0.076, 0.018, BK],
+    ['chest', [0.05, -0.13, -0.09], [0.15, 0.1, -0.02], 0.076, 0.018, [0.4, 0, -0.9]],
+    ['chest', [0.1, -0.19, -0.06], [0.15, 0.09, -0.01], 0.068, 0.018, [0.7, 0, -0.7]],
+  ],
+  'serratus': [0, 1, 2, 3].map(k => ['chest', [0.12, k * 0.035 - 0.01, 0.075], [0.165, k * 0.03 + 0.04, 0.02], 0.034, 0.013, [0.6, 0, 0.8]] as Head), // the fingers along the ribs
+  'abs': [ // rectus abdominis: the blocks of a six-pack, plus the long lower one
+    ['spine', [0.03, 0.24, 0.08], [0.03, 0.17, 0.08], 0.052, 0.014, F, 0.2],
+    ['spine', [0.03, 0.162, 0.08], [0.03, 0.092, 0.08], 0.052, 0.015, F, 0.2],
+    ['spine', [0.03, 0.084, 0.08], [0.03, 0.014, 0.08], 0.05, 0.015, F, 0.2],
+    ['spine', [0.028, 0.006, 0.08], [0.02, -0.13, 0.09], 0.046, 0.014, F, 0.35],
+  ],
+  'obliques': [ // external oblique: down and forward, like hands in the pockets
+    ['spine', [0.135, 0.22, 0.03], [0.075, 0.08, 0.075], 0.06, 0.015, [0.7, 0, 0.7]],
+    ['spine', [0.135, 0.15, 0.02], [0.08, 0.02, 0.07], 0.06, 0.015, [0.75, 0, 0.65]],
+    ['spine', [0.13, 0.08, 0.0], [0.09, -0.05, 0.06], 0.06, 0.015, [0.8, 0, 0.6]],
+  ],
+  'lower-back': [ // the erector columns either side of the spine
+    ['spine', [0.03, -0.1, -0.08], [0.03, 0.25, -0.08], 0.051, 0.02, BK, 0.7],
+    ['spine', [0.065, -0.06, -0.075], [0.07, 0.22, -0.075], 0.043, 0.015, [0.3, 0, -1], 0.7],
+  ],
+  'gluteal': [
+    ['pelvis', [0.02, 0.0, -0.1], [0.135, -0.11, -0.05], 0.085, 0.017, [0.3, 0, -1]], // gluteus maximus, sacrum to thigh
+    ['pelvis', [0.025, -0.065, -0.11], [0.125, -0.13, -0.05], 0.085, 0.017, [0.3, 0, -1]],
+    ['pelvis', [0.02, -0.12, -0.1], [0.11, -0.14, -0.05], 0.068, 0.014, [0.3, -0.3, -1]],
+    ['pelvis', [0.09, 0.08, -0.05], [0.14, -0.05, -0.01], 0.085, 0.018, [0.8, 0, -0.6]], // gluteus medius on the hip
+  ],
+  'hip-flexors': [
+    ['pelvis', [0.085, 0.05, 0.08], [0.06, -0.1, 0.09], 0.06, 0.015, F],
+    ['pelvis', [0.12, 0.03, 0.04], [0.135, -0.12, 0.03], 0.051, 0.015, [0.8, 0, 0.6]], // tensor fasciae latae
+  ],
+  'front-delts': [
+    ['shoulder', [0.0, 0.03, 0.04], [0.035, -0.14, 0.03], 0.06, 0.018, [0.3, 0, 1]],
+    ['shoulder', [-0.025, 0.02, 0.035], [0.03, -0.13, 0.03], 0.043, 0.015, [0, 0, 1]],
+  ],
+  'side-delts': [-0.022, 0, 0.022].map(z => ['shoulder', [0.04, 0.04, z], [0.05, -0.14, z * 0.4], 0.044, 0.018, [1, 0.2, z * 10]] as Head), // multipennate
+  'rear-delts': [
+    ['shoulder', [0.0, 0.03, -0.04], [0.035, -0.14, -0.03], 0.06, 0.018, [0.3, 0, -1]],
+    ['shoulder', [-0.025, 0.02, -0.035], [0.03, -0.13, -0.03], 0.043, 0.015, [0, 0, -1]],
+  ],
+  'biceps': [ // long and short heads, joining in one tendon at the elbow
+    ['shoulder', [0.014, -0.05, 0.045], [0.0, -0.285, 0.035], 0.051, 0.025, [0.3, 0, 1]],
+    ['shoulder', [-0.016, -0.05, 0.045], [-0.002, -0.285, 0.035], 0.051, 0.025, [-0.3, 0, 1]],
+  ],
+  'triceps': [ // the horseshoe: long, lateral and medial heads
+    ['shoulder', [-0.008, -0.04, -0.04], [0.0, -0.285, -0.035], 0.054, 0.025, BK],
+    ['shoulder', [0.032, -0.04, -0.03], [0.012, -0.22, -0.04], 0.051, 0.022, [0.6, 0, -0.8]],
+    ['shoulder', [-0.03, -0.13, -0.03], [-0.01, -0.28, -0.035], 0.041, 0.018, [-0.6, 0, -0.8]],
+  ],
+  'forearm': [
+    ['elbow', [0.03, 0.03, 0.02], [0.015, -0.2, 0.02], 0.048, 0.02, [0.7, 0, 0.7]], // brachioradialis, thumb side
+    ['elbow', [-0.02, -0.01, 0.025], [-0.01, -0.2, 0.015], 0.048, 0.018, [-0.5, 0, 0.85]], // wrist flexors
+    ['elbow', [-0.03, -0.01, 0.0], [-0.015, -0.2, 0.0], 0.041, 0.015, [-1, 0, 0]],
+    ['elbow', [0.02, -0.01, -0.03], [0.01, -0.2, -0.02], 0.048, 0.018, [0.5, 0, -0.85]], // extensors
+  ],
+  'quadriceps': [
+    ['hip', [0.0, -0.06, 0.07], [0.0, -0.385, 0.05], 0.068, 0.025, F, 0.8], // rectus femoris
+    ['hip', [0.055, -0.06, 0.03], [0.035, -0.37, 0.03], 0.076, 0.025, [0.9, 0, 0.4]], // vastus lateralis
+    ['hip', [-0.04, -0.22, 0.04], [-0.022, -0.385, 0.045], 0.068, 0.027, [-0.6, 0, 0.8], 0.7], // vastus medialis, the teardrop
+  ],
+  'hamstring': [
+    ['hip', [0.03, -0.05, -0.06], [0.045, -0.385, -0.035], 0.061, 0.022, [0.4, 0, -1]], // biceps femoris
+    ['hip', [-0.015, -0.05, -0.06], [-0.035, -0.385, -0.035], 0.054, 0.022, BK], // semitendinosus
+    ['hip', [-0.035, -0.15, -0.05], [-0.04, -0.37, -0.03], 0.051, 0.02, [-0.5, 0, -0.85]], // semimembranosus
+  ],
+  'adductors': [
+    ['hip', [-0.06, -0.02, 0.02], [-0.04, -0.3, 0.0], 0.065, 0.018, [-1, 0, 0.2]],
+    ['hip', [-0.06, -0.02, -0.01], [-0.035, -0.2, -0.02], 0.054, 0.015, [-1, 0, -0.2]],
+    ['hip', [-0.06, -0.03, 0.0], [-0.045, -0.4, -0.01], 0.031, 0.01, [-1, 0, 0]], // gracilis
+  ],
+  'calves': [
+    ['knee', [-0.025, -0.03, -0.045], [-0.008, -0.22, -0.035], 0.071, 0.027, [-0.3, 0, -1], 0.8], // gastrocnemius, inner head
+    ['knee', [0.025, -0.03, -0.045], [0.01, -0.2, -0.035], 0.061, 0.025, [0.3, 0, -1], 0.8], // outer head
+    ['knee', [0, -0.15, -0.03], [0, -0.33, -0.03], 0.085, 0.015, BK], // soleus underneath
+    ['knee', [0, -0.29, -0.03], [0, -0.41, -0.045], 0.027, 0.007, BK], // Achilles tendon
+  ],
+  'tibialis': [['knee', [0.02, -0.06, 0.04], [0.005, -0.34, 0.03], 0.041, 0.015, [0.4, 0, 0.9]]],
+}
+
+// Fibres along each head: fine dark lines around the belly, so the stripes run lengthwise.
+let fibres: THREE.Texture | null | undefined
+function fibreTexture(): THREE.Texture | null {
+  if (fibres !== undefined) return fibres
+  const c = typeof document === 'undefined' ? null : document.createElement('canvas')
+  const g = c?.getContext?.('2d')
+  if (!c || !g) return (fibres = null) // tests: no canvas, plain material
+  c.width = 128; c.height = 4
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 4)
+  for (let x = 0, k = 0; x < 128; x += 2 + (k % 3), k++) { g.fillStyle = `rgba(0,0,0,${0.16 + (k * 7 % 5) * 0.05})`; g.fillRect(x, 0, 1, 4) }
+  fibres = new THREE.CanvasTexture(c)
+  fibres.wrapS = THREE.RepeatWrapping
+  fibres.repeat.set(3, 1)
+  fibres.colorSpace = THREE.SRGBColorSpace
+  return fibres
+}
+
+const ray = new THREE.Raycaster()
+/** One head's belly in its parent joint's frame (world matrices must be current, in the rest pose). */
+function belly(parent: THREE.Object3D, skin: THREE.Object3D[], s: number, [, from, to, w, th, out, prof = 0.55]: Head): THREE.BufferGeometry {
+  const mir = (v: V3) => new THREE.Vector3(s * v[0], v[1], v[2])
+  const a = mir(from), b = mir(to), o = mir(out).normalize()
+  const oW = o.clone().transformDirection(parent.matrixWorld)
+  const pts = [0, 0.25, 0.5, 0.75, 1].map(t => { // five points of the line, dropped onto the skin along `out`
+    const p = a.clone().lerp(b, t)
+    ray.set(parent.localToWorld(p.clone()).addScaledVector(oW, 0.4), oW.clone().negate())
+    const hit = ray.intersectObjects(skin, false)[0]
+    return hit ? parent.worldToLocal(hit.point.clone()) : p
+  })
+  const curve = new THREE.CatmullRomCurve3(pts)
+  const N = 20, M = 12, pos: number[] = [], uv: number[] = [], idx: number[] = []
+  const P = new THREE.Vector3(), T = new THREE.Vector3(), Nn = new THREE.Vector3(), Bn = new THREE.Vector3()
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, f = Math.sin(Math.PI * t) ** prof
+    curve.getPointAt(t, P); curve.getTangentAt(t, T)
+    Nn.copy(o).addScaledVector(T, -o.dot(T)).normalize()
+    Bn.crossVectors(T, Nn)
+    for (let j = 0; j <= M; j++) {
+      const q = Math.PI * (1 + 2 * j / M) // the seam faces into the body
+      const n = th * f * Math.cos(q) - 0.35 * th, x = (w / 2) * f * Math.sin(q) // a third sunk into the body
+      pos.push(P.x + Nn.x * n + Bn.x * x, P.y + Nn.y * n + Bn.y * x, P.z + Nn.z * n + Bn.z * x)
+      uv.push(j / M, t)
+    }
+  }
+  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {
+    const k = i * (M + 1) + j, kn = k + M + 1
+    idx.push(k, k + 1, kn, k + 1, kn + 1, kn)
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  return g
 }
 
 export function buildMannequin(): Mannequin {
@@ -164,22 +298,30 @@ export function buildMannequin(): Mannequin {
     mesh(an, SPHERE, [0, -0.045, -0.012], [0.036, 0.035, 0.042]) // heel
   }
 
+  // Heads are snapped onto the skin in the rest pose: torso heads onto the trunk, limb heads onto their own segment.
+  applyPose({ root, joints, regions: {} }, {})
+  root.updateMatrixWorld(true)
+  const skinOf = (...js: THREE.Object3D[]) => js.flatMap(j => j.children.filter(c => c instanceof THREE.Mesh))
+  const trunk = skinOf(joints.pelvis, joints.spine, joints.chest, joints.neck)
   const regions: Record<string, THREE.Mesh[]> = {}
   const strong = new THREE.Color(glow), soft = new THREE.Color(bodyColor).lerp(strong, 0.45)
+  const tex = fibreTexture()
   for (const id of MUSCLES) {
-    // polygonOffset: a region drawn where it meets its limb wins the depth test instead of z-fighting.
-    const mat = new THREE.MeshStandardMaterial({ color: strong, roughness: 0.5, metalness: 0, emissive: glow, emissiveIntensity: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
+    // polygonOffset: a head drawn where it meets the skin wins the depth test instead of z-fighting.
+    const mat = new THREE.MeshStandardMaterial({ color: strong, roughness: 0.45, metalness: 0, emissive: glow, emissiveIntensity: 0, map: tex, emissiveMap: tex, bumpMap: tex, bumpScale: 1.5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
     mat.userData = { strong, soft } // setGlow: the full accent for a primary muscle, a paler one for a secondary
     regions[id] = []
-    for (const [base, [x, y, z], r, rot] of REGIONS[id] ?? []) {
-      for (const side of ['L', 'R'] as const) {
-        const s = side === 'L' ? 1 : -1
-        const parent = (base === 'chest' || base === 'spine' || base === 'pelvis') ? joints[base] : joints[`${base}${side}` as Joint]
-        const m = mesh(parent, SPHERE, [s * x, y, z], r, mat, rot && [rot[0], s * rot[1], s * rot[2]])
-        m.name = `${id}:${side}`
-        m.visible = false // shown only while lit (setGlow), so the body keeps a clean silhouette
-        regions[id].push(m)
-      }
+    const heads = HEADS[id] ?? []
+    if (!heads.length) continue
+    const base = heads[0]![0] // every head of a muscle shares its parent joint: one merged mesh per side
+    for (const side of ['L', 'R'] as const) {
+      const s = side === 'L' ? 1 : -1
+      const parent = (base === 'chest' || base === 'spine' || base === 'pelvis') ? joints[base] : joints[`${base}${side}` as Joint]
+      const skin = parent === joints[base as Joint] ? trunk : skinOf(parent)
+      const m = mesh(parent, mergeGeometries(heads.map(h => belly(parent, skin, s, h)))!, [0, 0, 0], undefined, mat)
+      m.name = `${id}:${side}`
+      m.visible = false // shown only while lit (setGlow), so the body keeps a clean silhouette
+      regions[id].push(m)
     }
   }
   applyPose({ root, joints, regions }, {})
