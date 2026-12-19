@@ -5,7 +5,11 @@ set -euo pipefail
 
 branch=main; dry=0
 for a in "$@"; do
-  if [ "$a" = "--dry-run" ]; then dry=1; else branch=$a; fi
+  case "$a" in
+    --dry-run) dry=1 ;;
+    -*) echo "unknown option: $a" >&2; exit 2 ;;
+    *) branch=$a ;;
+  esac
 done
 
 if [ -n "${FAKE_NOW:-}" ]; then
@@ -28,8 +32,9 @@ git checkout "$branch"
 git pull --ff-only origin "$branch"
 "${cmd[@]}"
 
+port=$(sed -n 's/^WEB_PORT=//p' .env 2>/dev/null | tail -1); port=${port:-8080}
 for _ in $(seq 24); do
-  if curl -fsS http://localhost:8080/ >/dev/null; then echo "openGym is up"; exit 0; fi
+  if curl -fsS --max-time 5 "http://localhost:$port/" >/dev/null && curl -fsS --max-time 5 "http://localhost:$port/api/health" >/dev/null; then echo "openGym is up"; exit 0; fi
   sleep 5
 done
 echo "health check failed after 120s" >&2
