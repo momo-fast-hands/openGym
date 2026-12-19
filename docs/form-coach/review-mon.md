@@ -24,7 +24,8 @@ Breathing on all five: inhale while lowering, hold at the bottom, exhale through
 - [ ] Mistakes: bending and straightening the elbows (turns it into a press); opening far behind the body; shrugging.
 - [ ] Muscles: chest lit; front delts dim.
 
-## Cable Triceps Extension (0241, v-bar pushdown), side view
+## Cable Triceps Extension (0241, pushdown), side view
+- [ ] The app shows a 0.5 m straight bar; a v-bar works the same way.
 - [ ] Upper arms do not move: elbows at the sides, slightly in front of the ribs. 8 degree lean at the hips, soft knees.
 - [ ] Top (squeeze): arms straight down (about 4 degrees), hands in front of the thighs. Bottom (stretch): elbows at 100 degrees, forearms just above parallel.
 - [ ] Cues: "Let the bar rise slowly, upper arms stay still" / "Stop with your forearms just above parallel" / "Push down until your arms are straight; only the forearms move" / "Squeeze the backs of your arms".

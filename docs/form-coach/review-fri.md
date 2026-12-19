@@ -38,8 +38,8 @@ Rear-Delt Fly (0602) is the Tuesday spec, unchanged (see review-tue.md).
 - [ ] Muscles: biceps lit; forearms dim. (Front view looks through the stack; use Side.)
 
 ## Triceps Pressdown (0201, cable pushdown, straight bar), side view
-- [ ] Same movement as Monday's v-bar pushdown (0241): 8 degree lean at the hips, soft knees, upper arms never move.
-- [ ] Different from 0241: straight bar, overhand grip about shoulder width, palms facing the floor (wider hands than the v-bar).
+- [ ] Same movement as Monday's pushdown (0241): 8 degree lean at the hips, soft knees, upper arms never move.
+- [ ] Both pushdowns render the same 0.5 m straight bar (a v-bar at the gym works the same way): overhand grip about shoulder width, palms facing the floor.
 - [ ] Top: arms straight (4 degrees), bar in front of the thighs, 1 s squeeze. Bottom: elbows at 100 degrees, forearms just above parallel.
 - [ ] Cues: "Control the bar up; elbows stay pinned at your sides" / "Forearms just above parallel, upper arms still" / "Drive the bar down to full lockout, breathing out" / "Arms straight; hold the squeeze for a second".
 - [ ] Mistakes: elbows flaring or drifting forward; hunching over the bar; stopping before full lockout.

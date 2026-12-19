@@ -1,6 +1,6 @@
 // Gym equipment from boxes and cylinders, in the mannequin's frame (mannequin.ts: y up, metres, the
 // lifter faces +z, their left is +x, origin on the floor where a standing lifter's feet are).
-// Machines are placed so a lifter whose pelvis is on EQUIPMENT_ANCHORS[kind].seat fits them.
+// Machines are placed so a lifter whose pelvis is roughly on EQUIPMENT_ANCHORS[kind].seat fits them.
 //
 // Held kit (bars, dumbbells, the benches' dumbbells, machine grips, the cable bars, D-handle and rope ends, the pulldown bar, the row handle,
 // the hack squat carriage and the calf machine's shoulder pads) moves with the hands: the moving part is a child named
@@ -16,7 +16,8 @@ import { themeColor } from './mannequin.ts'
 export type { EquipmentKind }
 type V3 = [number, number, number]
 type Pair = { L: V3; R: V3 } // L = lifter's left = +x
-/** Contact points a spec author needs: where the pelvis joint sits, the ankle joints (feet; specs.test.ts
+/** Contact points a spec author needs: the seat pad's rough position (where the pelvis goes, untested and up to
+ * 9 cm off, so a guide and not an exact contact), the ankle joints (feet; specs.test.ts
  * FIXED_FEET names the machines where the feet move, and which pose the anchor is), and
  * for machines whose handles rest at one end of the rep, the wrists there (handles; specs.test.ts
  * FIXED_HANDLES says which pose). Cable handles have no anchor: they follow the hands, and the
@@ -48,13 +49,13 @@ export const EQUIPMENT_ANCHORS: Record<EquipmentKind, Anchors> = {
   'reverse-fly-machine': { seat: [0, 0.55, 0], handles: pair(0.135, 0.994, 0.666), feet: pair(0.15, 0.08, 0.35) }, // wrists at the stretch, arms in front at shoulder height
   'hack-squat': { feet: pair(0.135, 0.289, 0.327) }, // flat on the platform, the same at the top and the bottom
   'leg-press-45': { seat: [0, 0.62, -0.12], feet: pair(0.139, 1.084, 0.59) }, // at the top; the sled runs on 45 degree rails (LEG_PRESS_RAILS)
-  'barbell': { handles: pair(0.25, 0.8, 0.08), feet: pair(0.13, 0.08, 0) },
+  'barbell': { feet: pair(0.13, 0.08, 0) },
   'leg-extension': { seat: [0, 0.585, -0.075], feet: pair(0.09, 0.137, 0.308) }, // feet at the start, knees bent 95 degrees under the roller
   'lying-leg-curl': { seat: [0, 0.84, 0], feet: pair(0.09, 0.877, -0.868) }, // feet at the stretch, legs almost straight under the roller
   'standing-calf': { feet: pair(0.09, 0.156, -0.021) }, // heels down at the stretch; the balls of the feet stay on the block (CALF_BLOCK)
   'shoulder-press': { seat: [0, 0.55, 0], handles: pair(0.25, 1.58, -0.02), feet: pair(0.15, 0.08, 0.45) }, // wrists at lockout overhead, back on the pad as on the chest press
-  'dumbbells': { handles: pair(0.2, 0.8, 0) },
-  'ez-bar': { handles: pair(0.21, 0.79, 0.1) }, // hands on the outer angled grips, about shoulder width
+  'dumbbells': {},
+  'ez-bar': {},
 }
 
 /** The leg press sled's direction of travel (up the rails), a unit vector. */
@@ -249,6 +250,7 @@ export function buildEquipment(kind: EquipmentKind): THREE.Group {
     case 'dumbbells':
       dumbbells(pair(0.2, 0.8, 0))
       break
+    default: { const _never: never = kind; throw new Error(`no equipment for ${_never}`) }
   }
   return g
 }

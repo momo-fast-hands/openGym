@@ -5,7 +5,7 @@ import { buildEquipment, EQUIPMENT_ANCHORS } from './equipment.ts'
 import { MUSCLES } from '../../lib/muscles.ts'
 import type { EquipmentKind, Pose } from '../../lib/form-coach/types.ts'
 
-const KINDS: EquipmentKind[] = ['incline-bench', 'incline-bench-prone', 'incline-bench-steep', 'flat-bench', 'chest-press', 'cable-stack-dual', 'cable-stack-high', 'cable-stack-low', 'cable-stack-side', 'cable-stack-rope', 'lat-pulldown', 'seated-row', 'reverse-fly-machine', 'hack-squat', 'leg-press-45', 'barbell', 'leg-extension', 'lying-leg-curl', 'standing-calf', 'shoulder-press', 'dumbbells', 'ez-bar']
+const KINDS = Object.keys(EQUIPMENT_ANCHORS) as EquipmentKind[]
 const glowOf = (m: ReturnType<typeof buildMannequin>, id: string) => (m.regions[id]![0]!.material as THREE.MeshStandardMaterial).emissiveIntensity
 
 describe('mannequin', () => {
