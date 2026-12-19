@@ -8,6 +8,7 @@ import curl from './__fixtures__/curl.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 const loadFormSpec = vi.hoisted(() => vi.fn())
+vi.mock('./body.ts', () => ({ bodyNow: () => null, loadBody: async () => null })) // no fetch of the body file
 vi.mock('./registry.ts', () => ({ hasFormSpec: (id: string) => id === '0314', loadFormSpec }))
 const { default: FormCoachButton } = await import('./FormCoachButton.tsx')
 

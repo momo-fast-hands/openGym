@@ -181,14 +181,14 @@ function fibreTexture(): THREE.Texture | null {
 
 const ray = new THREE.Raycaster()
 /** One head's belly in its parent joint's frame (world matrices must be current, in the rest pose). */
-function belly(parent: THREE.Object3D, skin: THREE.Object3D[], s: number, [, from, to, w, th, out, prof = 0.55]: Head): THREE.BufferGeometry {
+function belly(parent: THREE.Object3D, skin: THREE.Object3D[], s: number, [, from, to, w, th, out, prof = 0.55]: Head, thick = 1, onPart: (hit: THREE.Intersection) => boolean = () => true): THREE.BufferGeometry {
   const mir = (v: V3) => new THREE.Vector3(s * v[0], v[1], v[2])
   const a = mir(from), b = mir(to), o = mir(out).normalize()
   const oW = o.clone().transformDirection(parent.matrixWorld)
   const pts = [0, 0.25, 0.5, 0.75, 1].map(t => { // five points of the line, dropped onto the skin along `out`
     const p = a.clone().lerp(b, t)
     ray.set(parent.localToWorld(p.clone()).addScaledVector(oW, 0.4), oW.clone().negate())
-    const hit = ray.intersectObjects(skin, false)[0]
+    const hit = ray.intersectObjects(skin, false).find(onPart)
     return hit ? parent.worldToLocal(hit.point.clone()) : p
   })
   const curve = new THREE.CatmullRomCurve3(pts)
@@ -201,7 +201,7 @@ function belly(parent: THREE.Object3D, skin: THREE.Object3D[], s: number, [, fro
     Bn.crossVectors(T, Nn)
     for (let j = 0; j <= M; j++) {
       const q = Math.PI * (1 + 2 * j / M) // the seam faces into the body
-      const n = th * f * Math.cos(q) - 0.35 * th, x = (w / 2) * f * Math.sin(q) // a third sunk into the body
+      const n = thick * th * f * Math.cos(q) - 0.35 * thick * th, x = (w / 2) * f * Math.sin(q) // a third sunk into the body
       pos.push(P.x + Nn.x * n + Bn.x * x, P.y + Nn.y * n + Bn.y * x, P.z + Nn.z * n + Bn.z * x)
       uv.push(j / M, t)
     }
@@ -218,7 +218,13 @@ function belly(parent: THREE.Object3D, skin: THREE.Object3D[], s: number, [, fro
   return g
 }
 
-export function buildMannequin(): Mannequin {
+/** Bone order of the realistic body's skin weights (scripts/form-coach-body.py JOINTS). */
+export const JOINT_ORDER: Joint[] = ['pelvis', 'spine', 'chest', 'neck', 'head', 'shoulderL', 'elbowL', 'wristL', 'shoulderR', 'elbowR', 'wristR',
+  'hipL', 'kneeL', 'ankleL', 'hipR', 'kneeR', 'ankleR']
+
+/** The figure on its joint tree. With `bodyGeo` (body.ts) it is the realistic skinned body; without, the built-in lathed figure. */
+export function buildMannequin(bodyGeo?: THREE.BufferGeometry | null): Mannequin {
+  const doll = !bodyGeo
   const body = new THREE.MeshStandardMaterial({ color: LOOK.skin, roughness: 0.7, metalness: 0 })
   const shorts = new THREE.MeshStandardMaterial({ color: LOOK.shorts, roughness: 0.9, metalness: 0 })
   const hair = new THREE.MeshStandardMaterial({ color: LOOK.hair, roughness: 0.95, metalness: 0 })
@@ -230,7 +236,7 @@ export function buildMannequin(): Mannequin {
 
   const joints = {} as Record<Joint, THREE.Object3D>
   const joint = (name: Joint, parent: THREE.Object3D, x: number, y: number, z = 0) => {
-    const o = new THREE.Object3D()
+    const o = new THREE.Bone() // a plain joint for the built-in figure, a skinning bone for the realistic body
     o.name = name
     o.position.set(x, y, z)
     parent.add(o)
@@ -248,6 +254,7 @@ export function buildMannequin(): Mannequin {
     return m
   }
   const S = SEGMENTS
+  const shape = (...a: Parameters<typeof mesh>) => { if (doll) mesh(...a) } // the built-in figure's parts only
 
   const pelvis = joint('pelvis', mover, 0, 0)
   const spine = joint('spine', pelvis, 0, 0.10)
@@ -255,47 +262,62 @@ export function buildMannequin(): Mannequin {
   const neck = joint('neck', chest, 0, 0.22)
   const head = joint('head', neck, 0, 0.08)
   // Torso: hips, a narrower waist, then a ribcage that widens to the shoulders; flattened front to back.
-  mesh(pelvis, lathe([[-0.13, 0.1], [-0.07, 0.142], [0, 0.148], [0.07, 0.134], [0.13, 0.128]]), [0, 0, 0], [1, 1, 0.7], shorts)
-  mesh(pelvis, SPHERE, [0.068, -0.065, -0.06], [0.074, 0.08, 0.055], shorts) // buttocks
-  mesh(pelvis, SPHERE, [-0.068, -0.065, -0.06], [0.074, 0.08, 0.055], shorts)
-  mesh(spine, lathe([[-0.03, 0.132], [0.07, 0.122], [0.15, 0.128], [0.22, 0.14]]), [0, 0, 0], [1, 1, 0.66])
-  mesh(chest, lathe([[-0.06, 0.135], [0.02, 0.15], [0.11, 0.175], [0.18, 0.172], [0.225, 0.11], [0.245, 0.06]]), [0, 0, 0], [1, 1, 0.6])
-  for (const s of [1, -1]) mesh(chest, SPHERE, [s * 0.12, 0.185, -0.005], [0.085, 0.045, 0.065], body, [0, 0, s * -14]) // the yoke from neck to shoulder, so the arms don't hang off balls
-  mesh(neck, lathe([[-0.06, 0.068], [0.02, 0.052], [0.09, 0.048]]), [0, 0, 0])
-  mesh(head, SPHERE, [0, 0.125, -0.005], [0.088, 0.105, 0.1]) // cranium
-  mesh(head, SPHERE, [0, 0.065, 0.035], [0.066, 0.06, 0.07]) // jaw and chin
-  mesh(head, SPHERE, [0, 0.145, -0.02], [0.092, 0.092, 0.096], hair, [-12, 0, 0]) // short hair over the crown and back
-  mesh(head, SPHERE, [0, 0.1, 0.1], [0.016, 0.026, 0.022]) // nose: which way the head faces
-  for (const s of [1, -1]) mesh(head, SPHERE, [s * 0.088, 0.105, -0.005], [0.014, 0.028, 0.02]) // ears
+  shape(pelvis, lathe([[-0.13, 0.1], [-0.07, 0.142], [0, 0.148], [0.07, 0.134], [0.13, 0.128]]), [0, 0, 0], [1, 1, 0.7], shorts)
+  shape(pelvis, SPHERE, [0.068, -0.065, -0.06], [0.074, 0.08, 0.055], shorts) // buttocks
+  shape(pelvis, SPHERE, [-0.068, -0.065, -0.06], [0.074, 0.08, 0.055], shorts)
+  shape(spine, lathe([[-0.03, 0.132], [0.07, 0.122], [0.15, 0.128], [0.22, 0.14]]), [0, 0, 0], [1, 1, 0.66])
+  shape(chest, lathe([[-0.06, 0.135], [0.02, 0.15], [0.11, 0.175], [0.18, 0.172], [0.225, 0.11], [0.245, 0.06]]), [0, 0, 0], [1, 1, 0.6])
+  for (const s of [1, -1]) shape(chest, SPHERE, [s * 0.12, 0.185, -0.005], [0.085, 0.045, 0.065], body, [0, 0, s * -14]) // the yoke from neck to shoulder, so the arms don't hang off balls
+  shape(neck, lathe([[-0.06, 0.068], [0.02, 0.052], [0.09, 0.048]]), [0, 0, 0])
+  shape(head, SPHERE, [0, 0.125, -0.005], [0.088, 0.105, 0.1]) // cranium
+  shape(head, SPHERE, [0, 0.065, 0.035], [0.066, 0.06, 0.07]) // jaw and chin
+  shape(head, SPHERE, [0, 0.145, -0.02], [0.092, 0.092, 0.096], hair, [-12, 0, 0]) // short hair over the crown and back
+  shape(head, SPHERE, [0, 0.1, 0.1], [0.016, 0.026, 0.022]) // nose: which way the head faces
+  for (const s of [1, -1]) shape(head, SPHERE, [s * 0.088, 0.105, -0.005], [0.014, 0.028, 0.02]) // ears
 
   for (const side of ['L', 'R'] as const) {
     const s = side === 'L' ? 1 : -1
     const sh = joint(`shoulder${side}`, chest, s * S.shoulderX, S.shoulderAbovePelvis - 0.30)
     const el = joint(`elbow${side}`, sh, 0, -S.upperArm)
     const wr = joint(`wrist${side}`, el, 0, -S.forearm)
-    mesh(sh, SPHERE, [s * 0.008, -0.03, 0], [0.058, 0.08, 0.058]) // the deltoid's cap, sloping into the trapezius
-    mesh(sh, lathe([[0, 0.05], [-0.1, 0.048], [-0.22, 0.04], [-0.3, 0.036]]), [0, 0, 0])
-    mesh(el, SPHERE, [0, 0, 0], [0.035, 0.035, 0.035])
-    mesh(el, lathe([[0, 0.037], [-0.06, 0.042], [-0.17, 0.032], [-0.255, 0.025]]), [0, 0, 0])
+    shape(sh, SPHERE, [s * 0.008, -0.03, 0], [0.058, 0.08, 0.058]) // the deltoid's cap, sloping into the trapezius
+    shape(sh, lathe([[0, 0.05], [-0.1, 0.048], [-0.22, 0.04], [-0.3, 0.036]]), [0, 0, 0])
+    shape(el, SPHERE, [0, 0, 0], [0.035, 0.035, 0.035])
+    shape(el, lathe([[0, 0.037], [-0.06, 0.042], [-0.17, 0.032], [-0.255, 0.025]]), [0, 0, 0])
     // A mitten hand, palm toward the body when the arm hangs: palm, fingers, and the thumb forward.
-    mesh(wr, SPHERE, [0, -0.05, 0.004], [0.022, 0.05, 0.043])
-    mesh(wr, SPHERE, [-s * 0.004, -0.105, 0.002], [0.018, 0.042, 0.039])
-    mesh(wr, lathe([[0, 0.012], [-0.04, 0.01]]), [-s * 0.008, -0.03, 0.035], undefined, body, [-35, 0, 0])
+    shape(wr, SPHERE, [0, -0.05, 0.004], [0.022, 0.05, 0.043])
+    shape(wr, SPHERE, [-s * 0.004, -0.105, 0.002], [0.018, 0.042, 0.039])
+    shape(wr, lathe([[0, 0.012], [-0.04, 0.01]]), [-s * 0.008, -0.03, 0.035], undefined, body, [-35, 0, 0])
     const hip = joint(`hip${side}`, pelvis, s * S.hipX, -S.hipDrop)
     const kn = joint(`knee${side}`, hip, 0, -S.thigh)
     const an = joint(`ankle${side}`, kn, 0, -S.shin)
-    mesh(hip, lathe([[0.01, 0.084], [-0.08, 0.08], [-0.25, 0.066], [-0.4, 0.05]]), [0, 0, 0])
-    mesh(hip, lathe([[0.01, 0.09], [-0.08, 0.086], [-0.16, 0.08]]), [0, 0, 0], undefined, shorts) // the shorts' legs
-    mesh(kn, SPHERE, [0, 0, 0.005], [0.052, 0.054, 0.054])
-    mesh(kn, lathe([[0, 0.05], [-0.09, 0.054], [-0.2, 0.044], [-0.36, 0.031], [-0.4, 0.03]]), [0, 0, -0.005])
-    mesh(an, SPHERE, [0, -0.005, 0], [0.032, 0.035, 0.035])
-    mesh(an, SPHERE, [0, -0.05, 0.075], [0.045, 0.03, 0.11]) // foot, sole on the floor
-    mesh(an, SPHERE, [0, -0.045, -0.012], [0.036, 0.035, 0.042]) // heel
+    shape(hip, lathe([[0.01, 0.084], [-0.08, 0.08], [-0.25, 0.066], [-0.4, 0.05]]), [0, 0, 0])
+    shape(hip, lathe([[0.01, 0.09], [-0.08, 0.086], [-0.16, 0.08]]), [0, 0, 0], undefined, shorts) // the shorts' legs
+    shape(kn, SPHERE, [0, 0, 0.005], [0.052, 0.054, 0.054])
+    shape(kn, lathe([[0, 0.05], [-0.09, 0.054], [-0.2, 0.044], [-0.36, 0.031], [-0.4, 0.03]]), [0, 0, -0.005])
+    shape(an, SPHERE, [0, -0.005, 0], [0.032, 0.035, 0.035])
+    shape(an, SPHERE, [0, -0.05, 0.075], [0.045, 0.03, 0.11]) // foot, sole on the floor
+    shape(an, SPHERE, [0, -0.045, -0.012], [0.036, 0.035, 0.042]) // heel
   }
 
   // Heads are snapped onto the skin in the rest pose: torso heads onto the trunk, limb heads onto their own segment.
   applyPose({ root, joints, regions: {} }, {})
   root.updateMatrixWorld(true)
+  let rest: THREE.Object3D | undefined
+  if (bodyGeo) {
+    const skinned = new THREE.SkinnedMesh(bodyGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0 }))
+    skinned.name = 'body'
+    skinned.castShadow = true
+    skinned.frustumCulled = false // its bounds are the rest pose's; a lying or reaching pose leaves them
+    root.add(skinned)
+    root.updateMatrixWorld(true)
+    skinned.bind(new THREE.Skeleton(JOINT_ORDER.map(j => joints[j] as THREE.Bone)))
+    rest = new THREE.Mesh(bodyGeo) // the same skin unposed, for snapping the muscle heads
+    rest.updateMatrixWorld(true)
+  }
+  // On the realistic body a head only lands on skin its own joint moves (an arm hanging by the ribs is not the lats).
+  const TRUNK = ['pelvis', 'spine', 'chest', 'neck'].map(j => JOINT_ORDER.indexOf(j as Joint))
+  const owner = (hit: THREE.Intersection) => bodyGeo!.getAttribute('skinIndex').getX(hit.face!.a)
   const skinOf = (...js: THREE.Object3D[]) => js.flatMap(j => j.children.filter(c => c instanceof THREE.Mesh))
   const trunk = skinOf(joints.pelvis, joints.spine, joints.chest, joints.neck)
   const regions: Record<string, THREE.Mesh[]> = {}
@@ -312,8 +334,11 @@ export function buildMannequin(): Mannequin {
     for (const side of ['L', 'R'] as const) {
       const s = side === 'L' ? 1 : -1
       const parent = (base === 'chest' || base === 'spine' || base === 'pelvis') ? joints[base] : joints[`${base}${side}` as Joint]
-      const skin = parent === joints[base as Joint] ? trunk : skinOf(parent)
-      const m = mesh(parent, mergeGeometries(heads.map(h => belly(parent, skin, s, h)))!, [0, 0, 0], undefined, mat)
+      const trunkHead = parent === joints[base as Joint], mine = JOINT_ORDER.indexOf(parent.name as Joint)
+      const skin = rest ? [rest] : trunkHead ? trunk : skinOf(parent)
+      const onPart = rest ? (h: THREE.Intersection) => trunkHead ? TRUNK.includes(owner(h)) : owner(h) === mine : undefined
+      const m = mesh(parent, mergeGeometries(heads.map(h => belly(parent, skin, s, h, rest ? 0.35 : 1, onPart)))!, [0, 0, 0], undefined, mat) // on the real body, a thin layer over its own muscles
+      m.userData.own = true // its geometry is this build's, unlike the shared figure parts
       m.name = `${id}:${side}`
       m.visible = false // shown only while lit (setGlow), so the body keeps a clean silhouette
       regions[id].push(m)

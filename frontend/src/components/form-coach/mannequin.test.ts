@@ -3,6 +3,9 @@ import * as THREE from 'three'
 import { buildMannequin, applyPose, setGlow } from './mannequin.ts'
 import { buildEquipment, EQUIPMENT_ANCHORS } from './equipment.ts'
 import { MUSCLES } from '../../lib/muscles.ts'
+// @ts-expect-error node's types stay out of the app's tsconfig; vitest runs on node
+import { readFileSync } from 'node:fs'
+import { parseBody } from './body.ts'
 import type { EquipmentKind, Pose } from '../../lib/form-coach/types.ts'
 
 const KINDS = Object.keys(EQUIPMENT_ANCHORS) as EquipmentKind[]
@@ -80,6 +83,34 @@ describe('mannequin', () => {
     const v = new THREE.Vector3()
     expect(m.joints.ankleL.getWorldPosition(v).z).toBeLessThan(-0.3)
     expect(m.joints.wristL.getWorldPosition(v).z).toBeGreaterThan(0.2)
+  })
+})
+
+describe('realistic body (body.bin)', () => {
+  const file = readFileSync(new URL('./body.bin', import.meta.url))
+  const geo = parseBody(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength))
+  test('a 1.65-1.8 m adult standing on the floor, skinned to the 17 joints, its left at +x', () => {
+    geo.computeBoundingBox()
+    const b = geo.boundingBox!
+    expect(b.min.y).toBeGreaterThan(-0.01)
+    expect(b.max.y).toBeGreaterThan(1.65)
+    expect(b.max.y).toBeLessThan(1.8)
+    const m = buildMannequin(geo)
+    const body = m.root.getObjectByName('body') as THREE.SkinnedMesh
+    expect(body.skeleton.bones.length).toBe(17)
+    expect(m.root.getObjectByName('chest:L')).toBeTruthy()
+  })
+  test('the skin follows the joints: elbow flexion brings the left hand forward', () => {
+    const m = buildMannequin(geo)
+    const body = m.root.getObjectByName('body') as THREE.SkinnedMesh
+    const idx = geo.getAttribute('skinIndex'), w = geo.getAttribute('skinWeight')
+    let hand = -1 // the vertex most firmly on the left wrist
+    for (let i = 0; i < idx.count; i++) if (idx.getX(i) === 7 && (hand < 0 || w.getX(i) > w.getX(hand))) hand = i
+    const at = () => { m.root.updateMatrixWorld(true); body.skeleton.update(); return body.getVertexPosition(hand, new THREE.Vector3()).applyMatrix4(body.matrixWorld) }
+    const rest = at()
+    expect(rest.x).toBeGreaterThan(0.1)
+    applyPose(m, { elbowL: [90, 0, 0] })
+    expect(at().z).toBeGreaterThan(rest.z + 0.15)
   })
 })
 
