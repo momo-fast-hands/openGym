@@ -5,7 +5,7 @@ import { buildEquipment, EQUIPMENT_ANCHORS } from './equipment.ts'
 import { MUSCLES } from '../../lib/muscles.ts'
 import type { EquipmentKind, Pose } from '../../lib/form-coach/types.ts'
 
-const KINDS: EquipmentKind[] = ['incline-bench', 'flat-bench', 'chest-press', 'cable-stack-dual', 'cable-stack-high', 'cable-stack-low', 'lat-pulldown', 'seated-row', 'reverse-fly-machine', 'hack-squat', 'leg-press-45', 'barbell', 'leg-extension', 'lying-leg-curl', 'standing-calf', 'shoulder-press', 'dumbbells', 'ez-bar']
+const KINDS: EquipmentKind[] = ['incline-bench', 'incline-bench-prone', 'incline-bench-steep', 'flat-bench', 'chest-press', 'cable-stack-dual', 'cable-stack-high', 'cable-stack-low', 'lat-pulldown', 'seated-row', 'reverse-fly-machine', 'hack-squat', 'leg-press-45', 'barbell', 'leg-extension', 'lying-leg-curl', 'standing-calf', 'shoulder-press', 'dumbbells', 'ez-bar']
 const glowOf = (m: ReturnType<typeof buildMannequin>, id: string) => (m.regions[id]![0]!.material as THREE.MeshStandardMaterial).emissiveIntensity
 
 describe('mannequin', () => {
@@ -77,5 +77,8 @@ describe('equipment', () => {
     expect(names('chest-press')).toEqual(['heldL', 'heldR'])
     expect(names('flat-bench')).toEqual(['held'])
     expect(names('cable-stack-high')).toEqual(['held'])
+    expect(names('lat-pulldown')).toEqual(['held'])
+    expect(names('seated-row')).toEqual(['held'])
+    expect(names('reverse-fly-machine')).toEqual(['heldL', 'heldR'])
   })
 })

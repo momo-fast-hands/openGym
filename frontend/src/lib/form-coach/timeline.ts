@@ -25,7 +25,12 @@ export function phaseAt(spec: FormSpec, t: number): { phase: Phase; p: number; b
 export function poseAt(spec: FormSpec, t: number): Pose {
   const { phase, p } = phaseAt(spec, t)
   const w = phase === 'lower' ? smooth(p) : phase === 'bottom' ? 1 : phase === 'lift' ? 1 - smooth(p) : 0
-  const { top, bottom } = spec.poses
+  const { top, mid, bottom } = spec.poses
+  if (!mid) return blend(top, bottom, w)
+  return w <= 0.5 ? blend(top, mid, 2 * w) : blend(mid, bottom, 2 * w - 1)
+}
+
+function blend(top: Pose, bottom: Pose, w: number): Pose {
   const out: Pose = {}
   for (const j of new Set([...Object.keys(top), ...Object.keys(bottom)]) as Set<Joint | 'root'>) {
     if (j === 'root') {

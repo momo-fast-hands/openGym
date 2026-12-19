@@ -42,6 +42,13 @@ describe('timeline', () => {
   test('poseAt at t=0 equals top where both define joints', () => {
     expect(poseAt(spec, 0).root).toEqual(spec.poses.top.root)
   })
+  test('an optional mid pose is passed through halfway', () => {
+    const m: FormSpec = { ...spec, poses: { ...spec.poses, mid: { elbowL: [10, 0, 0] } } }
+    expect(poseAt(m, 1.5).elbowL).toEqual([10, 0, 0]) // lower is 3 s: halfway, eased weight 0.5
+    expect(poseAt(m, 0).elbowL).toEqual([0, 0, 0])
+    expect(poseAt(m, 3.2).elbowL).toEqual([90, 20, 0])
+    expect(poseAt(m, 0.75).elbowL![0]).toBeLessThan(10) // between top and mid, not toward bottom
+  })
   test('missing joint is held', () => {
     expect(poseAt(spec, 1.5).kneeL).toEqual([10, 0, 0])
     expect(poseAt(spec, 1.5).hipL).toEqual([40, 0, 0])

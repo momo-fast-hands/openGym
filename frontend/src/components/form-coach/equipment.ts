@@ -2,7 +2,7 @@
 // lifter faces +z, their left is +x, origin on the floor where a standing lifter's feet are).
 // Machines are placed so a lifter whose pelvis is on EQUIPMENT_ANCHORS[kind].seat fits them.
 //
-// Held kit (bars, dumbbells, the benches' dumbbells, machine grips, the high-cable bar) moves with the hands: the moving part is a child named
+// Held kit (bars, dumbbells, the benches' dumbbells, machine grips, the high-cable bar, the pulldown bar and the row handle) moves with the hands: the moving part is a child named
 // 'held' (or 'heldL' / 'heldR' for dumbbells) whose origin is the grip centre, so the renderer can
 // set its position from the wrists every frame. Its default position is a standing lifter's hang.
 import * as THREE from 'three'
@@ -19,17 +19,24 @@ type Pair = { L: V3; R: V3 } // L = lifter's left = +x
 export type Anchors = { seat?: V3; handles?: Pair; feet?: Pair; pulleys?: V3[] }
 
 const pair = (x: number, y: number, z: number): Pair => ({ L: [x, y, z], R: [-x, y, z] })
+const FEET_PRONE: V3 = [0.3, 0.08, 0.1]
 
 export const EQUIPMENT_ANCHORS: Record<EquipmentKind, Anchors> = {
   'flat-bench': { seat: [0, 0.55, 0], feet: pair(0.25, 0.08, 0.55) },
   'incline-bench': { seat: [0, 0.58, 0.05], feet: pair(0.25, 0.08, 0.6) },
+  // The same 35 degree bench, lain on face down (chest-supported row): the lifter faces -z, so their
+  // left foot is at -x. Standing astride the bench, feet wide on the floor.
+  'incline-bench-prone': { feet: { L: [-FEET_PRONE[0], FEET_PRONE[1], FEET_PRONE[2]], R: FEET_PRONE } },
+  // The back pad at 55 degrees (incline curl): the arms can hang straight down without the shoulder
+  // forced to the end of its range, as it would be on the 35 degree pad.
+  'incline-bench-steep': { seat: [0, 0.58, 0.05], feet: pair(0.25, 0.08, 0.6) },
   'chest-press': { seat: [0, 0.55, 0], handles: pair(0.30, 0.90, 0.46), feet: pair(0.15, 0.08, 0.5) }, // wrists at lockout, lower-chest height
   'cable-stack-dual': { pulleys: [[1.15, 1.4, 0], [-1.15, 1.4, 0]] }, // chest-height pulleys (middle fly)
   'cable-stack-high': { pulleys: [[0, 2.0, 0.55]] },
   'cable-stack-low': { handles: pair(0.15, 0.8, 0.25), pulleys: [[0, 0.15, 0.55]] },
-  'lat-pulldown': { seat: [0, 0.55, 0], handles: pair(0.38, 1.6, 0.1), feet: pair(0.15, 0.08, 0.45), pulleys: [[0, 2.25, 0.15]] },
-  'seated-row': { seat: [0, 0.48, 0], handles: pair(0.08, 0.85, 0.55), feet: pair(0.15, 0.3, 0.75), pulleys: [[0, 0.5, 1.0]] },
-  'reverse-fly-machine': { seat: [0, 0.55, 0], handles: pair(0.25, 1.05, 0.5), feet: pair(0.15, 0.08, 0.35) },
+  'lat-pulldown': { seat: [0, 0.55, 0], handles: pair(0.354, 1.533, 0.007), feet: pair(0.15, 0.08, 0.45), pulleys: [[0, 2.25, 0.15]] }, // wrists at the stretch, arms nearly straight (the shoulders can't shrug here)
+  'seated-row': { seat: [0, 0.48, 0], handles: pair(0.079, 0.834, 0.636), feet: pair(0.15, 0.3, 0.75), pulleys: [[0, 0.5, 1.0]] }, // wrists at the stretch, arms straight
+  'reverse-fly-machine': { seat: [0, 0.55, 0], handles: pair(0.135, 0.994, 0.666), feet: pair(0.15, 0.08, 0.35) }, // wrists at the stretch, arms in front at shoulder height
   'hack-squat': { feet: pair(0.15, 0.2, 0.1) },
   'leg-press-45': { seat: [0, 0.5, 0], feet: pair(0.15, 1.05, 0.85) },
   'barbell': { handles: pair(0.25, 0.8, 0.08) },
@@ -96,11 +103,14 @@ export function buildEquipment(kind: EquipmentKind): THREE.Group {
       for (const s of [1, -1]) cyl(0.06, 0.05, [0, s * 0.1, 0], frame, true, h)
       break
     }
-    case 'incline-bench': {
+    case 'incline-bench':
+    case 'incline-bench-prone':
+    case 'incline-bench-steep': {
       seat(0.45, 0.12, 0.35)
-      const a = (35 * Math.PI) / 180 // back pad 35 degrees up from horizontal, rising toward -z
-      box(0.28, 0.06, 1.0, [0, 0.45 + 0.5 * Math.sin(a), -0.05 - 0.5 * Math.cos(a)], pad, a)
-      post(0, -0.6, 0.6)
+      const a = ((kind === 'incline-bench-steep' ? 55 : 35) * Math.PI) / 180 // back pad up from horizontal, rising toward -z
+      const mid: V3 = [0, 0.45 + 0.5 * Math.sin(a), -0.05 - 0.5 * Math.cos(a)]
+      box(0.28, 0.06, 1.0, mid, pad, a)
+      post(0, mid[2], mid[1] - 0.03)
       dumbbells(pair(0.2, 0.8, 0.3))
       break
     }
@@ -123,17 +133,22 @@ export function buildEquipment(kind: EquipmentKind): THREE.Group {
     case 'lat-pulldown':
       seat(0.45); box(0.34, 0.08, 0.08, [0, 0.7, 0.25], pad) // knee pad
       column(0, 0.5, 2.4, 2.25); box(0.06, 0.06, 0.4, [0, 2.38, 0.3])
-      cyl(0.015, 1.1, [0, 1.6, 0.1], metal)
+      cyl(0.015, 1.1, [0, 0, 0], metal, false, held('held', [0, 1.6, 0.1])) // the bar comes down with the hands
       break
     case 'seated-row':
       box(0.32, 0.07, 0.7, [0, 0.4, 0.1], pad); post(0, 0.1, 0.37)
       box(0.4, 0.3, 0.05, [0, 0.3, 0.78], frame, -0.35) // foot plate
-      column(0, 1.0, 1.6, 0.5); cyl(0.015, 0.2, [0, 0.85, 0.55], metal)
+      column(0, 1.0, 1.6, 0.5)
+      { // close-grip V handle on the cable end: a crossbar and two upright grips, moved with the hands
+        const h = held('held', [0, 0.85, 0.55])
+        cyl(0.015, 0.12, [0, 0, 0], metal, false, h)
+        for (const s of [1, -1]) cyl(0.016, 0.12, [s * 0.06, 0, 0], metal, true, h)
+      }
       break
     case 'reverse-fly-machine':
       seat(0.45); box(0.3, 0.5, 0.08, [0, 0.95, 0.25], pad)
       post(0, 0.6, 1.9); box(0.9, 0.05, 0.05, [0, 1.9, 0.6])
-      for (const s of [1, -1]) box(0.04, 0.35, 0.04, [s * 0.25, 1.05, 0.5], metal)
+      dumbbells(EQUIPMENT_ANCHORS[kind].handles!, false) // the upright grips swing out with the hands
       break
     case 'hack-squat': {
       const a = (20 * Math.PI) / 180 // sled rails lean back 20 degrees from vertical

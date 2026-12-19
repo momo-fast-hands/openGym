@@ -31,6 +31,9 @@ const specs: FormSpec[] = await Promise.all(ids.map(loadFormSpec))
 test('the Monday exercises have a spec', () => {
   for (const id of ['0314', '0577', '0188', '0241', '2188']) expect(hasFormSpec(id), id).toBe(true)
 })
+test('the Tuesday exercises have a spec', () => {
+  for (const id of ['0150', '9698', '0861', '0602', '0318', '0313']) expect(hasFormSpec(id), id).toBe(true)
+})
 
 describe.each(specs.map(s => [s.id, s] as const))('spec %s', (id, spec) => {
   test('the id is a catalogue exercise', () => {
