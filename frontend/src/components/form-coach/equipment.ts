@@ -2,7 +2,7 @@
 // lifter faces +z, their left is +x, origin on the floor where a standing lifter's feet are).
 // Machines are placed so a lifter whose pelvis is on EQUIPMENT_ANCHORS[kind].seat fits them.
 //
-// Held kit (barbell, ez-bar, dumbbells) moves with the hands: the moving part is a child named
+// Held kit (bars, dumbbells, the benches' dumbbells, machine grips, the high-cable bar) moves with the hands: the moving part is a child named
 // 'held' (or 'heldL' / 'heldR' for dumbbells) whose origin is the grip centre, so the renderer can
 // set its position from the wrists every frame. Its default position is a standing lifter's hang.
 import * as THREE from 'three'
@@ -22,7 +22,7 @@ export const EQUIPMENT_ANCHORS: Record<EquipmentKind, Anchors> = {
   'flat-bench': { seat: [0, 0.55, 0], feet: pair(0.25, 0.08, 0.55) },
   'incline-bench': { seat: [0, 0.58, 0.05], feet: pair(0.25, 0.08, 0.6) },
   'chest-press': { seat: [0, 0.55, 0], handles: pair(0.22, 1.0, 0.35), feet: pair(0.15, 0.08, 0.5) },
-  'cable-stack-dual': { handles: pair(1.1, 1.9, 0.05), pulleys: [[1.15, 1.95, 0], [-1.15, 1.95, 0]] },
+  'cable-stack-dual': { handles: pair(1.1, 1.35, 0.05), pulleys: [[1.15, 1.4, 0], [-1.15, 1.4, 0]] }, // chest-height pulleys (middle fly)
   'cable-stack-high': { handles: pair(0.1, 1.25, 0.35), pulleys: [[0, 2.0, 0.55]] },
   'cable-stack-low': { handles: pair(0.15, 0.8, 0.25), pulleys: [[0, 0.15, 0.55]] },
   'lat-pulldown': { seat: [0, 0.55, 0], handles: pair(0.38, 1.6, 0.1), feet: pair(0.15, 0.08, 0.45), pulleys: [[0, 2.25, 0.15]] },
@@ -75,32 +75,45 @@ export function buildEquipment(kind: EquipmentKind): THREE.Group {
     for (const s of [1, -1]) cyl(plateR, 0.05, [s * (len / 2 - 0.2), 0, 0], frame, false, parent)
   }
   const held = (name: string, at: V3) => { const h = new THREE.Group(); h.name = name; h.position.set(...at); g.add(h); return h }
+  // A dumbbell (or with plates false, a machine grip) per hand: handle along the hand's grip, turned by the viewer with the wrist.
+  const dumbbells = (at: Pair, plates = true) => {
+    for (const side of ['L', 'R'] as const) {
+      const h = held(`held${side}`, at[side])
+      h.rotation.y = Math.PI / 2 // neutral grip, handle along z
+      cyl(plates ? 0.015 : 0.02, 0.14, [0, 0, 0], metal, false, h)
+      if (plates) for (const s of [1, -1]) cyl(0.06, 0.05, [s * 0.1, 0, 0], frame, false, h)
+    }
+  }
 
   switch (kind) {
-    case 'flat-bench':
+    case 'flat-bench': {
       box(0.28, 0.06, 1.2, [0, 0.45, -0.3], pad); post(0, 0.2, 0.42); post(0, -0.8, 0.42)
+      // One dumbbell held upright in both hands (seated overhead extension); 'held' follows the palms.
+      const h = held('held', [0, 0.8, 0.1])
+      cyl(0.015, 0.14, [0, 0, 0], metal, true, h)
+      for (const s of [1, -1]) cyl(0.06, 0.05, [0, s * 0.1, 0], frame, true, h)
       break
+    }
     case 'incline-bench': {
       seat(0.45, 0.12, 0.35)
       const a = (35 * Math.PI) / 180 // back pad 35 degrees up from horizontal, rising toward -z
       box(0.28, 0.06, 1.0, [0, 0.45 + 0.5 * Math.sin(a), -0.05 - 0.5 * Math.cos(a)], pad, a)
       post(0, -0.6, 0.6)
+      dumbbells(pair(0.2, 0.8, 0.3))
       break
     }
     case 'chest-press':
     case 'shoulder-press':
       seat(0.45); backrest(0.85, -0.22)
       post(0.35, -0.3, 1.5); post(-0.35, -0.3, 1.5)
-      for (const s of [1, -1]) {
-        const [x, y, z] = EQUIPMENT_ANCHORS[kind].handles!.L
-        cyl(0.02, 0.14, [s * x, y, z], metal, true)
-      }
+      dumbbells(EQUIPMENT_ANCHORS[kind].handles!, false) // the grips travel with the hands
       break
     case 'cable-stack-dual':
-      column(1.15, 0, 2.3, 1.95); column(-1.15, 0, 2.3, 1.95); box(2.4, 0.06, 0.1, [0, 2.3, 0])
+      column(1.15, 0, 2.3, 1.4); column(-1.15, 0, 2.3, 1.4); box(2.4, 0.06, 0.1, [0, 2.3, 0])
+      dumbbells(EQUIPMENT_ANCHORS[kind].handles!, false) // D-handle grips on the cable ends
       break
     case 'cable-stack-high':
-      column(0, 0.55, 2.2, 2.0); cyl(0.015, 0.3, [0, 1.25, 0.35], metal)
+      column(0, 0.55, 2.2, 2.0); cyl(0.015, 0.3, [0, 0, 0], metal, false, held('held', [0, 1.25, 0.35]))
       break
     case 'cable-stack-low':
       column(0, 0.55, 2.0, 0.15); cyl(0.015, 0.35, [0, 0.8, 0.25], metal)
@@ -159,12 +172,7 @@ export function buildEquipment(kind: EquipmentKind): THREE.Group {
       break
     }
     case 'dumbbells':
-      for (const [name, x] of [['heldL', 0.2], ['heldR', -0.2]] as const) {
-        const h = held(name, [x, 0.8, 0])
-        h.rotation.y = Math.PI / 2 // neutral grip, handle along z
-        cyl(0.015, 0.14, [0, 0, 0], metal, false, h)
-        for (const s of [1, -1]) cyl(0.06, 0.05, [s * 0.1, 0, 0], frame, false, h)
-      }
+      dumbbells(pair(0.2, 0.8, 0))
       break
   }
   return g

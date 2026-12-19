@@ -2,7 +2,13 @@
 // loads on first open with import(), so it stays out of the main bundle. No three.js in this file.
 import type { FormSpec } from '../../lib/form-coach/types.ts'
 
-const SPECS: Record<string, () => Promise<{ default: FormSpec }>> = {}
+export const SPECS: Record<string, () => Promise<{ default: FormSpec }>> = {
+  '0314': () => import('../../lib/form-coach/specs/0314.ts'),
+  '0577': () => import('../../lib/form-coach/specs/0577.ts'),
+  '0188': () => import('../../lib/form-coach/specs/0188.ts'),
+  '0241': () => import('../../lib/form-coach/specs/0241.ts'),
+  '2188': () => import('../../lib/form-coach/specs/2188.ts'),
+}
 
 export const hasFormSpec = (id: string): boolean => Object.hasOwn(SPECS, id)
 

@@ -12,6 +12,7 @@ export interface FormSpec {
   cues: Partial<Record<Phase, string>> // English; wrapped in t() at render
   primary: string[]; secondary: string[] // MUSCLES ids
   mistakes: [string, string, string]
-  hands?: { L?: [number, number, number]; R?: [number, number, number] } // IK targets in metres, equipment space
+  // Wrist targets (world metres, same frame as EQUIPMENT_ANCHORS) in the top and bottom poses; tests check them.
+  hands?: Partial<Record<'top' | 'bottom', { L?: [number, number, number]; R?: [number, number, number] }>>
   camera?: 'front' | 'side' | 'top'
 }

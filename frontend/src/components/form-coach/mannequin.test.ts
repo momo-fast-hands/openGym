@@ -71,4 +71,11 @@ describe('equipment', () => {
       expect(EQUIPMENT_ANCHORS[k], k).toBeDefined()
     }
   })
+  test('kit that moves with the hands is a held child', () => {
+    const names = (k: EquipmentKind) => ['held', 'heldL', 'heldR'].filter(n => buildEquipment(k).getObjectByName(n))
+    expect(names('incline-bench')).toEqual(['heldL', 'heldR'])
+    expect(names('chest-press')).toEqual(['heldL', 'heldR'])
+    expect(names('flat-bench')).toEqual(['held'])
+    expect(names('cable-stack-high')).toEqual(['held'])
+  })
 })
