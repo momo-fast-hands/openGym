@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import type { Breath, FormSpec, Phase } from '../../lib/form-coach/types.ts'
+import type { Breath, EquipmentKind, FormSpec, Phase } from '../../lib/form-coach/types.ts'
 import { phaseAt, poseAt, repLength } from '../../lib/form-coach/timeline.ts'
 import { MUSCLE_NAME } from '../../lib/muscles.ts'
 import { figureOf, isVideoSrc } from '../../lib/exercises.ts'
@@ -27,11 +27,24 @@ const SPEEDS = [0.25, 0.5, 1]
 // BodyMap.jsx is untyped JS whose inferred props all look required; these are the ones it needs here.
 const BodyMap = BodyMapJs as unknown as (p: { className: string; body: string; hits: string[]; load: Record<string, number> }) => ReturnType<typeof BodyMapJs>
 // Where each preset looks from, before scaling to fit: the mannequin faces +z, its left is +x.
-// angle and rear: a default only, no chip. rear: raised three-quarter from behind, for the back's muscles.
+// angle and rear: a default only, whose chip is "3/4". rear: raised three-quarter from behind, for the back's muscles.
 const VIEW_DIR: Record<View, [number, number, number]> = { front: [0, 0.12, 1], side: [1, 0.12, 0], top: [0, 1, 0.02], angle: [1, 0.45, 0.8], rear: [0.6, 0.8, -1] }
 // A lift that trains the back of the body opens on it, so its muscles show without turning the figure.
 const BACK = new Set(['lats', 'upper-back', 'rear-delts', 'hamstring', 'gluteal'])
-const startView = (spec: FormSpec): View => spec.primary.some(id => BACK.has(id)) ? 'rear' : spec.camera ?? 'front'
+// An authored Side wins: a row or a curl reads best from the side (rear sees a pulldown as behind the neck).
+export const startView = (spec: FormSpec): View => spec.camera === 'side' ? 'side' : spec.primary.some(id => BACK.has(id)) ? 'rear' : spec.camera ?? 'front'
+// Some kits' Side view looks from a little off the side. A cable bar across the body is end-on from the exact side:
+// turn 28 degrees toward the front. The leg press: from higher and nearer the feet, so the front of the thighs faces the lens.
+const yaw28: [number, number, number] = [Math.cos(0.49), 0.12, Math.sin(0.49)]
+const SIDE_DIR: Partial<Record<EquipmentKind, [number, number, number]>> = { 'cable-stack-high': yaw28, 'cable-stack-low': yaw28, 'leg-press-45': [1, 0.3, 0.15] }
+// Pressing machines' grips ride on lever arms; the viewer draws one from each grip to its pivot (the left arm's; the right mirrors x).
+const LEVER_PIVOT: Partial<Record<EquipmentKind, [number, number, number]>> = {
+  'chest-press': [0.4, 1.42, -0.32], // on the frame's uprights, above and behind the shoulders
+  'shoulder-press': [0.4, 1.2, -0.36], // behind the shoulders
+  'reverse-fly-machine': [0.05, 1.0, 0.74], // on the central post, at shoulder height
+}
+// The 0241 pushdown uses a V-bar (equipment.ts); 0201 shares the kit with a straight bar.
+const V_BAR = new Set(['0241'])
 // The breathing ring's size: it fills on the way in and empties on the way out.
 // Clip position (0-1 of one loop) to rep time and back. A clip's loop is taken to start where the rep
 // does (the top); spec.clipOffset moves the cues for a clip that starts elsewhere.
@@ -116,7 +129,7 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
     ;(grid.material as THREE.Material).opacity = 0.35
     scene.add(floor, grid)
     const m = buildMannequin()
-    const kit = buildEquipment(spec.equipment)
+    const kit = buildEquipment(spec.equipment, V_BAR.has(spec.id))
     kit.traverse(o => { if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true }) // the lifter shades the pads they sit on
     scene.add(m.root, kit)
     const held = (['held', 'heldL', 'heldR', 'heldFeet', 'heldShin'] as const).map(n => [n, kit.getObjectByName(n)] as const).filter(([, o]) => o)
@@ -128,6 +141,22 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
     const leftOnly = has('heldL') && !has('heldR'), rope = pulleys.length === 1 && has('heldR') && !has('held')
     cables.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array((pulleys.length + (rope ? 2 : 0)) * 6), 3))
     scene.add(cables)
+    // Lever arms (pressing machines): one unit box per grip, stretched from the pivot to the grip every frame.
+    const pivot = LEVER_PIVOT[spec.equipment]
+    const levers = new THREE.Group()
+    levers.name = 'levers'
+    if (pivot) {
+      const geo = new THREE.BoxGeometry(0.045, 1, 0.045), mat = new THREE.MeshStandardMaterial({ color: '#7d828b', roughness: 0.45, metalness: 0.5 })
+      for (const s of [1, -1]) {
+        const arm = new THREE.Mesh(geo, mat)
+        arm.castShadow = true
+        arm.userData.pivot = new THREE.Vector3(s * pivot[0], pivot[1], pivot[2])
+        arm.userData.grip = kit.getObjectByName(s > 0 ? 'heldL' : 'heldR') // the mannequin's left is +x
+        levers.add(arm)
+      }
+    }
+    scene.add(levers)
+    const Y = new THREE.Vector3(0, 1, 0), along = new THREE.Vector3()
 
     const palmL = new THREE.Vector3(), palmR = new THREE.Vector3(), ankleL = new THREE.Vector3(), ankleR = new THREE.Vector3(), q = new THREE.Quaternion()
     const TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2) // equipment.ts: dumbbell handle along z
@@ -158,6 +187,13 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
         if (rope) [palmL, palmR].forEach((h, k) => { pos.setXYZ(2 + 2 * k, hand.x, hand.y, hand.z); pos.setXYZ(3 + 2 * k, h.x, h.y, h.z) })
       })
       pos.needsUpdate = true
+      for (const arm of levers.children) {
+        const p = arm.userData.pivot as THREE.Vector3
+        along.subVectors((arm.userData.grip as THREE.Object3D).position, p)
+        arm.position.copy(p).addScaledVector(along, 0.5)
+        arm.scale.y = along.length()
+        arm.quaternion.setFromUnitVectors(Y, along.normalize())
+      }
     }
 
     // Frame the body over the whole rep and the kit in its hands; a tall machine frame may crop, the lifter may not.
@@ -173,13 +209,15 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
       pose((i / 8) * len, 1)
       kit.updateMatrixWorld(true)
       gather(m.root)
-      for (const [, o] of held) gather(o!)
+      for (const [n, o] of held) gather(n === 'heldFeet' ? o!.getObjectByName('footPlate') ?? o! : o!) // the leg press: the plate under the feet, not its weight horns
     }
     // A pulley out to the side (crossover, lateral raise) has its stack just beyond it: frame the plates too, floor to pulley.
     for (const p of pulleys) if (Math.abs(p.x) > 0.5) {
       const x = p.x + Math.sign(p.x) * 0.22 // to the far side of the stack's plates, not the whole tower: the lifter stays big
       pts.push(new THREE.Vector3(x, p.y, p.z), new THREE.Vector3(x, 0.05, p.z))
     }
+    // A pulley behind the lifter (the overhead rope extension): its column joins the frame, floor to pulley.
+    for (const p of pulleys) if (p.z < -0.3) pts.push(p.clone(), new THREE.Vector3(p.x, 0.05, p.z - 0.3))
     const sphere = box.setFromPoints(pts).getBoundingSphere(new THREE.Sphere())
     // The key light's shadow covers the lifter and the floor around them.
     const sc = key.shadow.camera
@@ -193,7 +231,7 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
     // The cue card covers the stage's foot and the view switch its head: the figure gets the band between them.
     const CUE_BAND = 0.18, TOP_BAND = 0.08
     const look = (v: View) => {
-      const dir = new THREE.Vector3(...VIEW_DIR[v]).normalize()
+      const dir = new THREE.Vector3(...(v === 'side' ? SIDE_DIR[spec.equipment] ?? VIEW_DIR.side : VIEW_DIR[v])).normalize()
       const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), dir).normalize()
       const up = new THREE.Vector3().crossVectors(dir, right)
       // Aim at the middle of the figure as this view sees it, then back off until every point is in view:
@@ -255,7 +293,7 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
       controls.dispose()
       // The mannequin's geometries are shared by every build (mannequin.ts); its materials are its own.
       m.root.traverse(o => { if (o instanceof THREE.Mesh) (o.material as THREE.Material).dispose() })
-      for (const o of [kit, floor, grid, cables]) {
+      for (const o of [kit, floor, grid, cables, levers]) {
         o.traverse(c => {
           if (c instanceof THREE.Mesh || c instanceof THREE.LineSegments) { c.geometry.dispose(); (c.material as THREE.Material).dispose() }
         })
@@ -318,6 +356,9 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
 
   const breath = { inhale: t('Inhale'), exhale: t('Exhale'), hold: t('Hold'), brace: t('Brace') }[info.breath]
   const views: [View, string][] = [['front', t('Front')], ['side', t('Side')], ['top', t('Top')]]
+  // The raised three-quarter default (rear or angle) has no chip of its own: this one brings it back.
+  const first = startView(spec)
+  if (first === 'rear' || first === 'angle') views.unshift([first, t('3/4')])
   return createPortal(<div className="fc" ref={box} role="dialog" aria-modal="true" aria-label={title}>
     <div className="fc-top">
       <h2 className="fc-title">{title}</h2>

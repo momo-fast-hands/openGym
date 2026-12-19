@@ -6260,6 +6260,7 @@ export default {
   "Front": "Front",
   "Side": "Side",
   "Top": "Top",
+  "3/4": "3/4",
   "Inhale": "Inhale",
   "Exhale": "Exhale",
   "Brace": "Brace",

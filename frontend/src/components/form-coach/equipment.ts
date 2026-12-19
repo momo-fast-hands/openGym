@@ -68,7 +68,7 @@ export const CALF_BLOCK = { top: 0.1, backEdge: 0.08 }
 
 // The machines' look: light powder-coated steel frames (they must read on the dark stage), dark upholstery
 // with rounded edges, chrome rods and bars, dark iron plates, black rubber grips.
-export function buildEquipment(kind: EquipmentKind): THREE.Group {
+export function buildEquipment(kind: EquipmentKind, vBar = false): THREE.Group {
   const frame = new THREE.MeshStandardMaterial({ color: '#7d828b', roughness: 0.45, metalness: 0.5 })
   const pad = new THREE.MeshStandardMaterial({ color: '#2e3138', roughness: 0.55, metalness: 0 })
   const metal = new THREE.MeshStandardMaterial({ color: '#c4c6cc', roughness: 0.3, metalness: 0.85 })
@@ -241,7 +241,7 @@ export function buildEquipment(kind: EquipmentKind): THREE.Group {
     case 'cable-stack-high': // a 0.5 m straight bar: room for a shoulder-width grip (cable pushdown) as well as a close one
       tower(0, 0.85, 2.3, Math.PI); beam([0, 2.22, 0.85], [0, 2.22, 0.5], 0.07); box(0.04, 0.16, 0.08, [0, 2.1, 0.55])
       pulley([0, 2.0, 0.55], false)
-      straightBar(held('held', [0, 1.25, 0.35]))
+      ;(vBar ? vHandle : straightBar)(held('held', [0, 1.25, 0.35]))
       break
     case 'cable-stack-low': // the straight bar on the cable end comes up with the hands (cable curl)
       tower(0, 0.85, 2.0, Math.PI); box(0.1, 0.1, 0.3, [0, 0.12, 0.7])
@@ -338,7 +338,7 @@ export function buildEquipment(kind: EquipmentKind): THREE.Group {
       // The sled rides up the rails under the feet; its foot plate is set nearly upright (75 degrees from flat),
       // with a weight horn each side loaded with two plates.
       const h = held('heldFeet', [0, 1.084, 0.59])
-      box(0.72, 0.78, 0.04, [0, 0.124, 0.075], metal, -0.261, h)
+      box(0.72, 0.78, 0.04, [0, 0.124, 0.075], metal, -0.261, h).name = 'footPlate' // the viewer frames this, not the plates
       box(0.6, 0.08, 0.5, [0, 0.074, 0.223], frame, -Math.PI / 4, h)
       for (const s of [1, -1]) {
         cyl(0.025, 0.28, [s * 0.44, 0.12, 0.3], metal, false, h)
@@ -408,6 +408,14 @@ export function buildEquipment(kind: EquipmentKind): THREE.Group {
     cyl(0.015, 0.5, [0, 0, 0], metal, false, h)
     for (const s of [1, -1]) cyl(0.019, 0.16, [s * 0.15, 0, 0], rubber, false, h)
     place(new THREE.TorusGeometry(0.022, 0.006, 6, 12), metal, [0, 0.025, 0], h)
+  }
+  // A V-bar (close-grip pushdown): two grips sloping down and out from the clip ring at the top.
+  function vHandle(h: THREE.Object3D) {
+    for (const s of [1, -1]) {
+      rod([0, 0.05, 0], [s * 0.05, 0.01, 0], 0.013, metal, h)
+      rod([s * 0.05, 0.01, 0], [s * 0.16, -0.04, 0], 0.018, rubber, h)
+    }
+    place(new THREE.TorusGeometry(0.022, 0.006, 6, 12), metal, [0, 0.075, 0], h)
   }
   mergeStatic(g)
   return g
