@@ -3,5 +3,6 @@
 set -euo pipefail
 dest="$HOME/opengym-backups"
 mkdir -p "$dest"
-tar czf "$dest/opengym-data-$(date +%Y%m%d).tgz" -C "$(dirname "$0")/../.." data
+# data/ is root-owned (container user), so tar it from inside the api container.
+docker exec opengym-api-1 tar czf - -C / data > "$dest/opengym-data-$(date +%Y%m%d).tgz"
 ls -1t "$dest"/opengym-data-*.tgz | tail -n +15 | xargs -r rm --
