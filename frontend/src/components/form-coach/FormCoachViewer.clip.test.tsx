@@ -8,6 +8,7 @@ import curl from './__fixtures__/curl.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 const cam = vi.hoisted(() => ({ at: null as null | { x: number; z: number } }))
+vi.mock('./body.ts', () => ({ bodyNow: () => null, loadBody: async () => null })) // the built-in figure, no fetch
 vi.mock('three', async orig => {
   const real = await orig<typeof import('three')>()
   class WebGLRenderer { domElement = document.createElement('canvas'); shadowMap = { enabled: false, type: 0 }; setPixelRatio() {} setSize() {} render(_s: unknown, c: { position: { x: number; z: number } }) { cam.at = { x: c.position.x, z: c.position.z } } forceContextLoss() {} dispose() {} }

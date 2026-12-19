@@ -46,6 +46,14 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Form coach body (MakeHuman)
+
+The 360° form coach's figure (`frontend/src/components/form-coach/body.bin`) is baked by
+`frontend/scripts/form-coach-body.py` from the [MakeHuman](https://github.com/makehumancommunity/makehuman)
+base mesh, macro targets and default rig weights, pinned to one commit. Those assets are released
+under **CC0 1.0 Universal** (MakeHuman `license.txt`, section C); no MakeHuman program code is used
+or shipped.
+
 ## Exercise media (stills and animations)
 
 The exercise stills and animations in `catalogue/media/` (and inside the published container

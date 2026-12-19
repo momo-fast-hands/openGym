@@ -8,6 +8,7 @@ import curl from './__fixtures__/curl.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 const gl = vi.hoisted(() => ({ fail: false, disposed: 0, lost: 0, scene: null as unknown }))
+vi.mock('./body.ts', () => ({ bodyNow: () => null, loadBody: async () => null })) // the built-in figure, no fetch
 vi.mock('three', async orig => {
   const real = await orig<typeof import('three')>()
   class WebGLRenderer {
