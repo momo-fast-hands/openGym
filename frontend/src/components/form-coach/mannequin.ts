@@ -82,11 +82,11 @@ const HEADS: Record<string, Head[]> = {
     ['chest', [0.06, 0.13, -0.1], [0.155, 0.155, -0.05], 0.076, 0.018, [0.3, 0, -1]], // infraspinatus
     ['chest', [0.09, 0.05, -0.09], [0.155, 0.12, -0.04], 0.051, 0.018, [0.5, 0, -0.85]], // teres major
   ],
-  'lats': [ // a wing from the spine and hip up into the armpit
-    ['chest', [0.03, 0.08, -0.1], [0.155, 0.12, -0.03], 0.068, 0.015, BK],
-    ['chest', [0.03, -0.03, -0.1], [0.155, 0.11, -0.03], 0.076, 0.018, BK],
-    ['chest', [0.05, -0.13, -0.09], [0.15, 0.1, -0.02], 0.076, 0.018, [0.4, 0, -0.9]],
-    ['chest', [0.1, -0.19, -0.06], [0.15, 0.09, -0.01], 0.068, 0.018, [0.7, 0, -0.7]],
+  'lats': [ // one sheet from the armpit fanning down to the spine and the hip bone; the heads overlap, blunt at the spine
+    ['chest', [0.02, 0.06, -0.1], [0.15, 0.12, -0.03], 0.09, 0.015, BK, 0.5],
+    ['chest', [0.02, -0.05, -0.1], [0.15, 0.11, -0.03], 0.1, 0.018, BK, 0.5],
+    ['chest', [0.03, -0.16, -0.095], [0.148, 0.1, -0.025], 0.1, 0.018, [0.4, 0, -0.9], 0.5],
+    ['chest', [0.07, -0.25, -0.08], [0.145, 0.09, -0.015], 0.09, 0.018, [0.6, 0, -0.8], 0.5],
   ],
   'serratus': [0, 1, 2, 3].map(k => ['chest', [0.12, k * 0.035 - 0.01, 0.075], [0.165, k * 0.03 + 0.04, 0.02], 0.034, 0.013, [0.6, 0, 0.8]] as Head), // the fingers along the ribs
   'abs': [ // rectus abdominis: the blocks of a six-pack, plus the long lower one

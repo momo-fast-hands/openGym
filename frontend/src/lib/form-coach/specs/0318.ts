@@ -18,7 +18,7 @@ const spec: FormSpec = {
   tempo: { lower: 3, bottom: 0.5, lift: 1.5, top: 0.5 },
   breath: { lower: 'inhale', bottom: 'hold', lift: 'exhale', top: 'hold' },
   cues: { lower: 'Lower slowly until your arms are straight', bottom: 'Arms hang straight down; feel the stretch in your biceps', lift: 'Curl up; only your forearms move', top: 'Squeeze, elbows keep pointing at the floor' },
-  primary: ['biceps'], secondary: [],
+  primary: ['biceps'], secondary: ['forearm'],
   mistakes: [
     'Letting the elbows drift forward as you curl',
     'Stopping short of the stretch at the bottom',

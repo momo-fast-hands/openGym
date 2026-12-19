@@ -8,7 +8,8 @@ MakeHuman's base mesh, targets and default rig weights are CC0 (makehuman/licens
   2. folds the 163-bone default rig's weights onto the coach's 17 joints (mannequin.ts JOINT_ORDER);
   3. refits the mesh to the coach's skeleton (mannequin.ts SEGMENTS: arms hanging, our bone lengths), so poses,
      IK targets and equipment anchors stay exactly as they are;
-  4. writes positions, 4 joints + weights per vertex, a colour (skin, shorts and short hair, soft-edged) and triangles.
+  4. closes the hands round a grip (GRIP);
+  5. writes positions, 4 joints + weights per vertex, a colour (skin, shorts and short hair, soft-edged) and triangles.
 
 body.bin layout, little endian: u32 nVerts, u32 nIndex, f32 pos[n*3], u8 joint[n*4], u8 weight[n*4] (sum 255),
 u8 rgb[n*3] (sRGB), padding to 4 bytes, u16 index[nIndex].
@@ -75,6 +76,47 @@ def apply_targets(v):
     return v
 
 
+def rot_axis(axis, deg):
+    a = axis / np.linalg.norm(axis); t = np.radians(deg)
+    k = np.array([[0, -a[2], a[1]], [a[2], 0, -a[0]], [-a[1], a[0], 0]])
+    return np.eye(3) + np.sin(t) * k + (1 - np.cos(t)) * k @ k
+
+
+# Curl per finger joint, degrees: a grip round a handle or bar (every exercise holds or braces on something).
+GRIP = {1: (30, 40, 35), 2: (50, 80, 50), 3: (55, 85, 55), 4: (60, 85, 55), 5: (65, 85, 55)}
+
+
+THUMB_ACROSS = 35
+
+
+def make_fists(v, jpos, skel, weights):
+    """Close both hands round a grip: each finger chain turns toward the palm, joint by joint (MakeHuman space)."""
+    out = v.copy()
+    for s in 'LR':
+        b = lambda name: f'{name}.{s}'
+        bone_head = lambda n: jpos(skel['bones'][n]['head'])
+        bone_tail = lambda n: jpos(skel['bones'][n]['tail'])
+        wrist, idx, pinky = bone_head(b('wrist')), bone_head(b('finger2-1')), bone_head(b('finger5-1'))
+        down = sum(bone_tail(b(f'finger{f}-3')) - bone_head(b(f'finger{f}-1')) for f in (2, 3, 4, 5))
+        palm = np.cross(idx - pinky, down); palm /= np.linalg.norm(palm)
+        if palm[0] * (1 if s == 'L' else -1) > 0: palm = -palm  # the palms face the thighs
+        for f, angles in GRIP.items():
+            M = np.eye(4)
+            for k, deg in zip((1, 2, 3), angles):
+                name = b(f'finger{f}-{k}')
+                h = (M @ np.append(bone_head(name), 1))[:3]
+                d = (M[:3, :3] @ (bone_tail(name) - bone_head(name)))
+                R = np.eye(4); R[:3, :3] = rot_axis(np.cross(d, palm), deg)
+                if f == 1 and k == 1:  # the thumb first swings across toward the fingers, then wraps
+                    toward = idx - h; toward -= palm * (toward @ palm)
+                    R[:3, :3] = rot_axis(np.cross(d, toward), THUMB_ACROSS) @ R[:3, :3]
+                T, Ti = np.eye(4), np.eye(4); T[:3, 3] = h; Ti[:3, 3] = -h
+                M = T @ R @ Ti @ M
+                for i, w in weights[name]:
+                    out[i] += w * ((M[:3, :3] @ v[i] + M[:3, 3]) - v[i])
+    return out
+
+
 def rot_between(a, b):
     a, b = a / np.linalg.norm(a), b / np.linalg.norm(b)
     v, c = np.cross(a, b), float(np.dot(a, b))
@@ -86,8 +128,10 @@ def main():
     v, faces = load_obj()
     v = apply_targets(v)
     skel = json.load(open(fetch('rigs/default.mhskel')))
+    weights = json.load(open(fetch('rigs/default_weights.mhw')))['weights']
     jpos = lambda name: v[skel['joints'][name]].mean(axis=0)
     head = lambda bone: jpos(skel['bones'][bone]['head'])
+    v = make_fists(v, jpos, skel, weights)
 
     # Scale to 1.78 m (body top) and stand on the floor.
     used = sorted({i for f, _ in faces for i in f})
@@ -137,7 +181,7 @@ def main():
             b = parent[b]
         return BONE[b]
     W = np.zeros((len(v), len(JOINTS)))
-    for b, pairs in json.load(open(fetch('rigs/default_weights.mhw')))['weights'].items():
+    for b, pairs in weights.items():
         # The deltoid's top (shoulder01) is shared by trunk and arm, so turning the arm down doesn't square the shoulder.
         split = [('chest', 0.5), (f'shoulder{b[-1]}', 0.5)] if b.startswith('shoulder01.') else [(ours_of(b), 1.0)]
         for name, share in split:
