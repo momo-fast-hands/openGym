@@ -9,7 +9,7 @@ import curl from './__fixtures__/curl.ts'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 vi.mock('three', async orig => {
   const real = await orig<typeof import('three')>()
-  class WebGLRenderer { domElement = document.createElement('canvas'); setPixelRatio() {} setSize() {} render() {} forceContextLoss() {} dispose() {} }
+  class WebGLRenderer { domElement = document.createElement('canvas'); shadowMap = { enabled: false, type: 0 }; setPixelRatio() {} setSize() {} render() {} forceContextLoss() {} dispose() {} }
   return { ...real, WebGLRenderer }
 })
 vi.mock('../Animations.jsx', () => ({ useAnimSources: () => ({ still: false, sources: ['/exercise-media/clip/0314.mp4'] }) }))

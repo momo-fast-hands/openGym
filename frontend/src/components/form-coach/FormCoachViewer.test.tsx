@@ -12,6 +12,7 @@ vi.mock('three', async orig => {
   const real = await orig<typeof import('three')>()
   class WebGLRenderer {
     domElement = document.createElement('canvas')
+    shadowMap = { enabled: false, type: 0 }
     constructor() { if (gl.fail) throw new Error('no WebGL') }
     setPixelRatio() {} setSize() {} render() {}
     forceContextLoss() { gl.lost++ }

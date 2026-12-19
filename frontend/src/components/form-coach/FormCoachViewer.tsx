@@ -22,12 +22,16 @@ import { applyPose, buildMannequin, setGlow, themeColor, SEGMENTS } from './mann
 import { buildEquipment, EQUIPMENT_ANCHORS } from './equipment.ts'
 import './form-coach.css'
 
-type View = 'front' | 'side' | 'top' | 'angle'
+type View = 'front' | 'side' | 'top' | 'angle' | 'rear'
 const SPEEDS = [0.25, 0.5, 1]
 // BodyMap.jsx is untyped JS whose inferred props all look required; these are the ones it needs here.
 const BodyMap = BodyMapJs as unknown as (p: { className: string; body: string; hits: string[]; load: Record<string, number> }) => ReturnType<typeof BodyMapJs>
 // Where each preset looks from, before scaling to fit: the mannequin faces +z, its left is +x.
-const VIEW_DIR: Record<View, [number, number, number]> = { front: [0, 0.12, 1], side: [1, 0.12, 0], top: [0, 1, 0.02], angle: [1, 0.45, 0.8] } // angle: a spec's default only, no chip
+// angle and rear: a default only, no chip. rear: raised three-quarter from behind, for the back's muscles.
+const VIEW_DIR: Record<View, [number, number, number]> = { front: [0, 0.12, 1], side: [1, 0.12, 0], top: [0, 1, 0.02], angle: [1, 0.45, 0.8], rear: [0.6, 0.8, -1] }
+// A lift that trains the back of the body opens on it, so its muscles show without turning the figure.
+const BACK = new Set(['lats', 'upper-back', 'rear-delts', 'hamstring', 'gluteal'])
+const startView = (spec: FormSpec): View => spec.primary.some(id => BACK.has(id)) ? 'rear' : spec.camera ?? 'front'
 // The breathing ring's size: it fills on the way in and empties on the way out.
 // Clip position (0-1 of one loop) to rep time and back. A clip's loop is taken to start where the rep
 // does (the top); spec.clipOffset moves the cues for a clip that starts elsewhere.
@@ -61,7 +65,7 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
   const time = useRef(0)
   const [playing, setPlaying] = useState(() => !reducedMotion())
   const [speed, setSpeed] = useState(1)
-  const [view, setView] = useState<View>(spec.camera ?? 'front')
+  const [view, setView] = useState<View>(() => startView(spec))
   const [failed, setFailed] = useState(false)
   const [info, setInfo] = useState(() => phaseAt(spec, 0))
   const live = useRef({ playing, speed, phase: info.phase, look: (_v: View) => {} })
@@ -80,18 +84,40 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
     let renderer: THREE.WebGLRenderer
     try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }) } catch { setFailed(true); return }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    renderer.shadowMap.enabled = true
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap
     host.prepend(renderer.domElement)
 
+    // A studio: a warm key from the front, a cool fill from the other side, a rim from behind that
+    // outlines the figure against the dark stage, and a floor that fades into the background (fog).
+    const bg = themeColor('--bg', '#000000')
     const scene = new THREE.Scene()
-    scene.add(new THREE.HemisphereLight('#ffffff', '#3a3a40', 1.7))
-    const sun = new THREE.DirectionalLight('#ffffff', 1.6)
-    sun.position.set(1.5, 3.5, 2.5)
-    scene.add(sun)
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(1.4, 48), new THREE.MeshStandardMaterial({ color: themeColor('--surface-2', '#2c2c2e'), roughness: 1 }))
+    scene.background = new THREE.Color(bg)
+    const fog = scene.fog = new THREE.Fog(bg, 3, 8)
+    scene.add(new THREE.HemisphereLight('#ffffff', '#4a4a52', 0.9))
+    const key = new THREE.DirectionalLight('#fff4e6', 2.2)
+    key.position.set(1.6, 3.2, 2.4)
+    key.castShadow = true
+    key.shadow.mapSize.set(1024, 1024)
+    key.shadow.radius = 4
+    key.shadow.bias = -0.0005
+    key.shadow.normalBias = 0.02
+    const fill = new THREE.DirectionalLight('#dce6ff', 0.7)
+    fill.position.set(-2.5, 1.5, 1.5)
+    const rim = new THREE.DirectionalLight('#ffffff', 1.6)
+    rim.position.set(-1, 2.5, -3)
+    scene.add(key, key.target, fill, rim)
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(12, 64), new THREE.MeshStandardMaterial({ color: themeColor('--surface-2', '#2c2c2e'), roughness: 1 }))
     floor.rotation.x = -Math.PI / 2
-    scene.add(floor)
+    floor.receiveShadow = true
+    const grid = new THREE.GridHelper(24, 48, themeColor('--sep', '#48484a'), themeColor('--sep', '#48484a'))
+    grid.position.y = 0.001
+    ;(grid.material as THREE.Material).transparent = true
+    ;(grid.material as THREE.Material).opacity = 0.35
+    scene.add(floor, grid)
     const m = buildMannequin()
     const kit = buildEquipment(spec.equipment)
+    kit.traverse(o => { if (o instanceof THREE.Mesh) o.castShadow = true })
     scene.add(m.root, kit)
     const held = (['held', 'heldL', 'heldR', 'heldFeet', 'heldShin'] as const).map(n => [n, kit.getObjectByName(n)] as const).filter(([, o]) => o)
     const pulleys = (EQUIPMENT_ANCHORS[spec.equipment].pulleys ?? []).map(p => new THREE.Vector3(...p))
@@ -134,25 +160,50 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
       pos.needsUpdate = true
     }
 
-    // Frame the whole rep: the body at both ends of it, and the equipment.
-    const bounds = new THREE.Box3()
-    for (const at of [0, spec.tempo.lower]) { pose(at, 0); bounds.expandByObject(m.root) }
-    bounds.expandByObject(kit)
-    const sphere = bounds.getBoundingSphere(new THREE.Sphere())
+    // Frame the body over the whole rep and the kit in its hands; a tall machine frame may crop, the lifter may not.
+    // The points are every visible part's box corners at 8 moments of the rep: tighter than one box round it all.
+    const pts: THREE.Vector3[] = [], box = new THREE.Box3()
+    const gather = (o: THREE.Object3D) => o.traverseVisible(c => {
+      if (!(c instanceof THREE.Mesh)) return
+      if (!c.geometry.boundingBox) c.geometry.computeBoundingBox()
+      const b = c.geometry.boundingBox!
+      for (let i = 0; i < 8; i++) pts.push(new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(c.matrixWorld))
+    })
+    for (let i = 0; i < 8; i++) {
+      pose((i / 8) * len, 1)
+      kit.updateMatrixWorld(true)
+      gather(m.root)
+      for (const [, o] of held) gather(o!)
+    }
+    const sphere = box.setFromPoints(pts).getBoundingSphere(new THREE.Sphere())
+    // The key light's shadow covers the lifter and the floor around them.
+    const sc = key.shadow.camera
+    Object.assign(sc, { left: -sphere.radius * 1.6, right: sphere.radius * 1.6, top: sphere.radius * 1.6, bottom: -sphere.radius * 1.6, near: 0.1, far: 12 })
+    sc.updateProjectionMatrix()
+    key.target.position.copy(sphere.center)
+    key.position.copy(sphere.center).add(new THREE.Vector3(1.6, 3.2, 2.4))
     const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 60)
     const controls = new OrbitControls(camera, renderer.domElement)
     Object.assign(controls, { enableDamping: true, enablePan: false, minDistance: sphere.radius * 0.8, maxDistance: sphere.radius * 6 })
-    controls.target.copy(sphere.center)
-    // Fit the box's height and its widest floor extent, not the bounding sphere: a standing body is
-    // tall and thin, and a sphere around it left it small on a phone held upright.
-    const size = bounds.getSize(new THREE.Vector3())
-    const fit = () => {
-      const tanV = Math.tan((camera.fov * Math.PI) / 360), tanH = tanV * camera.aspect
-      const across = Math.max(size.x, size.z)
-      return 1.1 * Math.max(size.y / 2 / tanV, across / 2 / tanH) + across / 2
-    }
+    // The cue card covers the stage's foot and the view switch its head: the figure gets the band between them.
+    const CUE_BAND = 0.18, TOP_BAND = 0.08
     const look = (v: View) => {
-      camera.position.copy(sphere.center).addScaledVector(new THREE.Vector3(...VIEW_DIR[v]).normalize(), fit())
+      const dir = new THREE.Vector3(...VIEW_DIR[v]).normalize()
+      const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), dir).normalize()
+      const up = new THREE.Vector3().crossVectors(dir, right)
+      // Aim at the middle of the figure as this view sees it, then back off until every point is in view:
+      // a point p (from the aim) needs |p.up| <= tanV * (d - p.dir), and the same across.
+      const span = (axis: THREE.Vector3) => { const d = pts.map(p => p.dot(axis)); return [Math.min(...d), Math.max(...d)] as const }
+      const [r0, r1] = span(right), [u0, u1] = span(up), [f0, f1] = span(dir)
+      const aim = right.clone().multiplyScalar((r0 + r1) / 2).addScaledVector(up, (u0 + u1) / 2).addScaledVector(dir, (f0 + f1) / 2)
+      const tanV = Math.tan((camera.fov * Math.PI) / 360) * (1 - CUE_BAND - TOP_BAND), tanH = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect
+      let dist = 0
+      for (const p of pts) {
+        const c = p.clone().sub(aim)
+        dist = Math.max(dist, Math.max(Math.abs(c.dot(up)) * 1.04 / tanV, Math.abs(c.dot(right)) * 1.04 / tanH) + c.dot(dir))
+      }
+      controls.target.copy(aim)
+      camera.position.copy(aim).addScaledVector(dir, dist)
       controls.update()
     }
     live.current.look = look
@@ -160,10 +211,10 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
       const w = host.clientWidth || 1, h = host.clientHeight || 1
       renderer.setSize(w, h)
       camera.aspect = w / h
-      camera.updateProjectionMatrix()
+      camera.setViewOffset(w, h, 0, (h * (CUE_BAND - TOP_BAND)) / 2, w, h) // centre the figure in that band
     }
     resize()
-    look(spec.camera ?? 'front')
+    look(startView(spec))
     // The stage, not the window: opening "Common mistakes" or turning the phone resizes it.
     const watch = new ResizeObserver(resize)
     watch.observe(host)
@@ -181,6 +232,10 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
       pose(time.current, ph.effort)
       show(ph)
       controls.update()
+      // The floor fades out just past the lifter, at any zoom: no disc edge, no horizon line.
+      const d = camera.position.distanceTo(controls.target)
+      fog.near = d + sphere.radius * 0.5
+      fog.far = d + sphere.radius * 3
       renderer.render(scene, camera)
     }
     raf = requestAnimationFrame(frame)
@@ -195,11 +250,12 @@ export default function FormCoachViewer({ spec, ex, title, onClose }: { spec: Fo
       controls.dispose()
       // The mannequin's geometries are shared by every build (mannequin.ts); its materials are its own.
       m.root.traverse(o => { if (o instanceof THREE.Mesh) (o.material as THREE.Material).dispose() })
-      for (const o of [kit, floor, cables]) {
+      for (const o of [kit, floor, grid, cables]) {
         o.traverse(c => {
           if (c instanceof THREE.Mesh || c instanceof THREE.LineSegments) { c.geometry.dispose(); (c.material as THREE.Material).dispose() }
         })
       }
+      key.shadow.dispose()
       renderer.forceContextLoss() // iOS keeps only a few WebGL contexts alive
       renderer.dispose()
       renderer.domElement.remove()

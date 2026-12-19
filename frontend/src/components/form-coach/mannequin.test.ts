@@ -13,6 +13,15 @@ describe('mannequin', () => {
     const m = buildMannequin()
     for (const id of MUSCLES) expect(m.regions[id]?.length, id).toBeGreaterThanOrEqual(2)
   })
+  test('each muscle keeps a named region per side, hidden until lit; a secondary is paler than a primary', () => {
+    const m = buildMannequin()
+    for (const id of MUSCLES) {
+      for (const side of ['L', 'R']) expect(m.root.getObjectByName(`${id}:${side}`)?.visible, `${id}:${side}`).toBe(false)
+    }
+    setGlow(m, ['chest'], ['triceps'], 0)
+    const color = (id: string) => (m.regions[id]![0]!.material as THREE.MeshStandardMaterial).color
+    expect(color('chest').equals(color('triceps'))).toBe(false)
+  })
   test('applyPose sets joint rotation in radians', () => {
     const m = buildMannequin()
     applyPose(m, { elbowL: [0, 0, 90] })
