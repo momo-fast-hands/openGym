@@ -25,8 +25,11 @@ fi
 
 cd "$(dirname "$0")/../.."
 cmd=(docker compose -f docker-compose.yml -f deploy/pi/docker-compose.override.yml up -d --build)
-if [ "$dry" = 1 ]; then echo "dry run: branch=$branch: ${cmd[*]}"; exit 0; fi
+# Back up data/ first, the same way backup.sh reaches it (the api container); a first deploy has none to back up.
+if [ -n "$(docker compose ps -q --status running api 2>/dev/null)" ]; then backup=deploy/pi/backup.sh; else backup=; fi
+if [ "$dry" = 1 ]; then echo "dry run: branch=$branch: backup: ${backup:-skipped, api not running}: ${cmd[*]}"; exit 0; fi
 
+if [ -n "$backup" ]; then "$backup" || { echo "backup failed, not deploying" >&2; exit 1; }; else echo "api not running, skipping the backup"; fi
 git fetch origin
 git checkout "$branch"
 git pull --ff-only origin "$branch"

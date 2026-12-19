@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Merge upstream/main into a sync/upstream-<date> branch cut from origin/main, run the frontend tests,
+# Merge upstream/main into a sync/upstream-<date> branch cut from origin/main, run the frontend and api tests,
 # then push it and open a PR on the fork. Never deploys, never touches the branch you started on
 # (it is restored on exit, including on failure). Refuses a dirty tree.
 # Usage: deploy/pi/sync-upstream.sh [--no-push]   (--no-push: stop before pushing, print the commands)
@@ -36,6 +36,9 @@ if ! npm test 2>&1 | tee "$log"; then
   echo "TESTS FAILED; failing files:" >&2; grep -E '^ *(FAIL|❯) ' "$log" | sort -u >&2 || true
   exit 1
 fi
+cd ../api
+npm ci
+npm test || { echo "API TESTS FAILED" >&2; exit 1; }
 cd ..
 
 cmds="git push -u origin $branch
