@@ -26,8 +26,13 @@ describe('timeline', () => {
     expect(phaseAt(spec, -0.1).phase).toBe('top')
   })
   test('effort, breath, cue, p', () => {
-    expect(phaseAt(spec, 4.25).effort).toBeCloseTo(1, 9)
-    expect(phaseAt(spec, 1).effort).toBe(0)
+    // Loaded the whole rep: highest at the end of the lift, never slack while lowering, and no jumps.
+    expect(phaseAt(spec, 4.25).effort).toBeCloseTo(0.85, 9)
+    expect(phaseAt(spec, 1).effort).toBeGreaterThan(0.4)
+    const e = (t: number) => phaseAt(spec, t).effort
+    const peak = Math.max(...Array.from({ length: 560 }, (_, i) => e(i / 100)))
+    expect(peak).toBeCloseTo(e(4.999), 2)
+    for (let t = 0; t < 5.6; t += 0.01) expect(Math.abs(e(t + 0.01) - e(t))).toBeLessThan(0.05)
     const l = phaseAt(spec, 4.25)
     expect(l.breath).toBe('exhale'); expect(l.cue).toBe('Drive up'); expect(l.p).toBeCloseTo(0.5, 9)
     expect(phaseAt(spec, 1).cue).toBeUndefined()

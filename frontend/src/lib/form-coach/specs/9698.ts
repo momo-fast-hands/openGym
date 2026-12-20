@@ -18,7 +18,7 @@ const spec: FormSpec = {
   tempo: { lower: 3, bottom: 0.5, lift: 1.5, top: 1 },
   breath: { lower: 'inhale', bottom: 'hold', lift: 'exhale', top: 'hold' },
   cues: { lower: 'Lower the dumbbells slowly until your arms hang straight', bottom: 'Let your shoulder blades spread; chest stays on the pad', lift: 'Lead with your elbows and row toward your hips', top: 'Squeeze your shoulder blades together for a moment' },
-  primary: ['upper-back', 'lats'], secondary: ['rear-delts', 'biceps'],
+  primary: ['upper-back', 'lats'], secondary: ['rear-delts', 'biceps', 'forearm'],
   mistakes: [
     'Lifting the chest off the pad to heave the weight',
     'Curling the dumbbells up with the arms instead of driving the elbows',

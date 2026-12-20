@@ -18,7 +18,7 @@ const spec: FormSpec = {
   tempo: { lower: 3, bottom: 0.5, lift: 1.5, top: 0.5 },
   breath: { lower: 'inhale', bottom: 'brace', lift: 'exhale', top: 'hold' },
   cues: { lower: 'Lower the handles slowly to about chin height', bottom: 'Elbows a little in front of you, back flat on the pad; brace', lift: 'Press up and slightly in, breathing out', top: 'Stop just short of locking your elbows; ribs stay down' },
-  primary: ['front-delts', 'side-delts'], secondary: ['triceps'],
+  primary: ['front-delts'], secondary: ['side-delts', 'triceps', 'trapezius'],
   mistakes: [
     'Arching the lower back off the pad to push the weight up',
     'Flaring the elbows straight out to the sides',

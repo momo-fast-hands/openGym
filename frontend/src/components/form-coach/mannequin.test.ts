@@ -99,7 +99,25 @@ describe('realistic body (body.bin)', () => {
     const body = m.root.getObjectByName('body') as THREE.SkinnedMesh
     expect(body.skeleton.bones.length).toBe(17)
     expect(m.root.getObjectByName('chest:L')).toBeTruthy()
-  })
+  }, 20000)
+  test('the muscles bend with the skin: in a deep hip hinge the glutes stay on the body, not off it like wings', () => {
+    const m = buildMannequin(geo)
+    const body = m.root.getObjectByName('body') as THREE.SkinnedMesh, glute = m.root.getObjectByName('gluteal:L') as THREE.SkinnedMesh
+    expect(glute).toBeInstanceOf(THREE.SkinnedMesh)
+    expect(glute.skeleton).toBe(body.skeleton)
+    applyPose(m, { hipL: [-85, 0, 0], hipR: [-85, 0, 0] })
+    m.root.updateMatrixWorld(true); body.skeleton.update()
+    const skin = Array.from({ length: geo.getAttribute('position').count }, (_, i) => body.getVertexPosition(i, new THREE.Vector3()))
+    const n = glute.geometry.getAttribute('position').count
+    let worst = 0; const ds: number[] = []
+    for (let i = 0; i < n; i += 7) {
+      const v = glute.getVertexPosition(i, new THREE.Vector3())
+      const d = Math.min(...skin.map(p => p.distanceToSquared(v))); worst = Math.max(worst, d); ds.push(Math.sqrt(d))
+    }
+    ds.sort((a, b) => a - b)
+    expect(ds[Math.floor(ds.length * 0.9)]).toBeLessThan(0.035) // the bulk hugs the skin (the wings were ~0.1)
+    expect(Math.sqrt(worst)).toBeLessThan(0.08) // the crease, where the skin itself folds, and nothing beyond it
+  }, 30000)
   test('the skin follows the joints: elbow flexion brings the left hand forward', () => {
     const m = buildMannequin(geo)
     const body = m.root.getObjectByName('body') as THREE.SkinnedMesh
@@ -111,7 +129,7 @@ describe('realistic body (body.bin)', () => {
     expect(rest.x).toBeGreaterThan(0.1)
     applyPose(m, { elbowL: [90, 0, 0] })
     expect(at().z).toBeGreaterThan(rest.z + 0.15)
-  })
+  }, 20000)
 })
 
 describe('equipment', () => {

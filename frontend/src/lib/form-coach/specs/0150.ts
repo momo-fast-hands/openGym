@@ -18,7 +18,7 @@ const spec: FormSpec = {
   tempo: { lower: 3, bottom: 0.5, lift: 1.5, top: 0.5 },
   breath: { lower: 'inhale', bottom: 'hold', lift: 'exhale', top: 'hold' },
   cues: { lower: 'Let the bar rise slowly until your arms are straight', bottom: 'Feel the stretch along your sides, chest stays up', lift: 'Drive your elbows down and back, bar to your upper chest', top: 'Squeeze your back; lean back only a little' },
-  primary: ['lats'], secondary: ['upper-back', 'biceps'],
+  primary: ['lats'], secondary: ['upper-back', 'rear-delts', 'biceps', 'forearm'],
   mistakes: [
     'Swinging the torso back to yank the weight down',
     'Pulling the bar down behind the neck',

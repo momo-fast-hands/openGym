@@ -19,7 +19,17 @@ export function phaseAt(spec: FormSpec, t: number): { phase: Phase; p: number; b
     if (r < d || ph === 'top') { phase = ph; p = d > 0 ? Math.min(r / d, 1) : 0; break }
     r -= d
   }
-  return { phase, p, breath: spec.breath[phase], cue: spec.cues[phase], effort: phase === 'lift' ? Math.sin(Math.PI * p) : 0 }
+  return { phase, p, breath: spec.breath[phase], cue: spec.cues[phase], effort: effortOf(phase, p) }
+}
+
+// How hard the trained muscles work, 0-1. They stay loaded the whole rep: the lowering is controlled
+// work, the stretch at the bottom holds the weight, the lift builds to the squeeze, and the top eases off.
+const EASED = 0.4, LOWERED = 0.7
+function effortOf(phase: Phase, p: number): number {
+  if (phase === 'lower') return mix(EASED, LOWERED, p)
+  if (phase === 'bottom') return LOWERED
+  if (phase === 'lift') return mix(LOWERED, 1, smooth(p))
+  return mix(1, EASED, smooth(p))
 }
 
 export function poseAt(spec: FormSpec, t: number): Pose {

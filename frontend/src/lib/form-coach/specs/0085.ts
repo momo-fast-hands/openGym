@@ -18,7 +18,7 @@ const spec: FormSpec = {
   tempo: { lower: 3, bottom: 0.5, lift: 1.5, top: 0.5 },
   breath: { lower: 'brace', bottom: 'brace', lift: 'exhale', top: 'inhale' },
   cues: { lower: 'Brace, unlock your knees and push your hips back', bottom: 'Back flat, bar close to your legs; feel the stretch in your hamstrings', lift: 'Drive your hips forward to stand tall, breathing out', top: 'Stand tall without leaning back; breathe in and brace' },
-  primary: ['hamstring'], secondary: ['gluteal', 'lower-back'],
+  primary: ['hamstring', 'gluteal'], secondary: ['lower-back', 'forearm'],
   mistakes: [
     'Rounding the back to reach lower',
     'Letting the bar drift away from the legs',

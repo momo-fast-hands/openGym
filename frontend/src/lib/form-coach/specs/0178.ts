@@ -17,7 +17,7 @@ const spec: FormSpec = {
   tempo: { lower: 3, bottom: 0.5, lift: 1.5, top: 0.5 },
   breath: { lower: 'inhale', bottom: 'hold', lift: 'exhale', top: 'hold' },
   cues: { lower: 'Lower slowly, letting your hand cross in front of your body', bottom: 'Stand tall; feel the stretch at the side of your shoulder', lift: 'Lead with your elbow, out to the side up to shoulder height', top: 'Shoulder down, elbow soft; pause for a moment' },
-  primary: ['side-delts'], secondary: [],
+  primary: ['side-delts'], secondary: ['front-delts', 'trapezius'],
   mistakes: [
     'Shrugging your shoulder up toward your ear',
     'Swinging the torso to throw the weight up',
