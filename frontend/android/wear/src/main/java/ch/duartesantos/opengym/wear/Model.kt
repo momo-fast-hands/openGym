@@ -94,7 +94,13 @@ data class ActiveWorkout(
     val muscleNames: Map<String, String>? = null,
     /** The workout's own note (the phone's session note, cut at 280), for the Overview's "Add session note". */
     val note: String? = null,
+    /** A running circuit's coming steps (phone clock), for the work / rest buzzes (CircuitBuzz). Older phones never send it. */
+    val circuit: List<CircuitCue>? = null,
 )
+
+/** When a circuit step starts (ms, phone clock) and what it is: "work", "rest" or "end". */
+@Serializable
+data class CircuitCue(val at: Double, val phase: String)
 
 @Serializable
 data class RestInfo(val endsAt: Double, val total: Double? = null)

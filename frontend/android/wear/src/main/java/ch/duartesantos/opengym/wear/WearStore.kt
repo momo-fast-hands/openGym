@@ -287,6 +287,7 @@ object WearStore {
             RestFollow.Legacy -> legacyRest(snap, after, phoneRest, echo)
         }
         commit(after)
+        bookCircuitBuzzes(if (ownWorkout) active else null, off)
         // The phone logged the set a hold (or its 3-2-1) here runs for: this one ends with it, unlogged.
         // Then the next timed set may be due its own 3-2-1, which the rest's end could not start before this.
         if (holdFor?.openIn(after) == false) { stopHold(); stopHoldCount(); autoHoldIfDue() }
@@ -794,6 +795,30 @@ object WearStore {
 
     private fun buzz() = _state.value.settings.restHaptics != false
 
+    /** A circuit's work / rest buzzes (CircuitBuzz), booked again by every snapshot: a pause, a skip or an end on the phone takes back what no longer holds. */
+    private var circuitJob: Job? = null
+
+    private fun bookCircuitBuzzes(active: ActiveWorkout?, off: Long) {
+        circuitJob?.cancel(); circuitJob = null; Awake.release(CIRCUIT)
+        if (!buzz()) return
+        val plan = CircuitBuzz.plan(active?.circuit, off, now(), _rest.value?.endsAt)
+        if (plan.isEmpty()) return
+        Awake.until(app, CIRCUIT, plan.last().first + 1_000)
+        circuitJob = scope.launch {
+            try {
+                for ((at, h) in plan) {
+                    delay((at - now()).coerceAtLeast(0))
+                    if (!buzz()) continue
+                    when (h) {
+                        CircuitBuzz.Haptic.WORK -> Haptics.circuitWork(app)
+                        CircuitBuzz.Haptic.REST -> Haptics.circuitRest(app)
+                        CircuitBuzz.Haptic.END -> Haptics.circuitEnd(app)
+                    }
+                }
+            } finally { Awake.release(CIRCUIT) }
+        }
+    }
+
     private var restOverRepeat: Job? = null
 
     /** Someone reacted to the rest being over (any touch, the crown, a set): no second buzz. */
@@ -848,6 +873,7 @@ object WearStore {
 
     private const val REST = "rest"
     private const val REST_AGAIN = "restAgain"
+    private const val CIRCUIT = "circuit"
     private const val HOLD = "hold"
 
     /** With the phone's "timed holds start by themselves" on and a hold up next: 3-2-1, then the hold. */
