@@ -603,6 +603,28 @@ final class SessionStore: NSObject, ObservableObject, WCSessionDelegate, UNUserN
         }
     }
 
+    /* ---------- a circuit's work / rest buzzes ---------- */
+
+    /// Each snapshot books the circuit's coming steps again (CircuitBuzz), so a pause, a skip or
+    /// an end on the phone takes back what no longer holds.
+    private var circuitArm = 0
+    private func bookCircuitBuzzes(_ active: ActiveWorkout?) {
+        circuitArm += 1
+        let arm = circuitArm
+        guard restHaptics, !isDemo, let cues = active?.circuit, !cues.isEmpty else { return }
+        let restEnd = active?.rest.map { $0.endsAt + off }
+        for b in CircuitBuzz.plan(cues, off: off, now: SessionStore.nowMs(), restEnd: restEnd) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + b.delay) { [weak self] in
+                guard let self = self, self.circuitArm == arm else { return }
+                switch b.haptic {
+                case .start: WKInterfaceDevice.current().play(.start)
+                case .stop: WKInterfaceDevice.current().play(.stop)
+                case .success: WKInterfaceDevice.current().play(.success)
+                }
+            }
+        }
+    }
+
     /* ---------- snapshots from the phone ---------- */
 
     /// `arrived`: the watch's clock when it came (ms); `live`: it came as a message, so its `now`
@@ -627,6 +649,7 @@ final class SessionStore: NSObject, ObservableObject, WCSessionDelegate, UNUserN
             let next = SessionCore.applySnapshot(before, snap)
             self.state = next
             self.reportRoutines()
+            self.bookCircuitBuzzes(snap.active)
             // Discarded there (#776): nothing of it is saved, and there is nothing to sum up. Also
             // when the phone already runs the next workout (no snapshot without one in between):
             // the session ends unsaved instead of carrying on as the next one. Remembered as run

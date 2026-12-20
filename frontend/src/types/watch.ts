@@ -201,7 +201,11 @@ export interface WatchActive {
   healthType?: string
   activeAt?: Millis
   leftGymAt?: Millis
+  circuit?: WatchCircuitCue[]
 }
+
+/** A circuit step's start (phone clock) and what it is, for the watch's buzz (watch-sync circuitCues). */
+export interface WatchCircuitCue { at: Millis; phase: 'work' | 'rest' | 'end' }
 
 export interface WatchStreak { weeks: number; thisWeekDone: boolean }
 

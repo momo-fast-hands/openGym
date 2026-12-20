@@ -87,6 +87,9 @@ struct ActiveWorkout: Codable, Equatable {
     var muscleNames: [String: String]? = nil
     /// The workout's own note (the phone's session note, cut at 280), for the Overview's "Add note".
     var note: String? = nil
+    /// A running circuit's coming steps (phone clock), for the work / rest buzzes (CircuitBuzz).
+    /// Older phones never send it.
+    var circuit: [CircuitCue]? = nil
 }
 
 struct RestInfo: Codable, Equatable {
