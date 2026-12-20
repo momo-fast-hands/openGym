@@ -7,6 +7,7 @@ const [out, ...names] = process.argv.slice(2)
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
   const page = await b.newPage({ viewport: { width: 600, height: 900 } })
   page.on('pageerror', e => console.log('pageerror', e.message))
+  await page.route('**/form-coach/*.mp4', r => r.abort()) // an existing render must fall back to the live figure, which is what we record
   await page.goto('http://localhost:5199/#/library'); await page.getByText('Continue without account').click()
   for (const name of names) {
     await page.goto('http://localhost:5199/#/library'); await page.waitForTimeout(800)
