@@ -59,7 +59,7 @@ import { plannedType } from './health-connect.js'
 import { exView, exConverted, exUnitOf, viewEntry, viewRow, shownWeight, storedWeight } from './ex-unit.js'
 import { streakInfo } from './streak.ts'
 import { accentValue, accentPair, customAccentVars } from './accent.js'
-import { circuitClock } from './circuit.js'
+import { circuitClock, lockCues } from './circuit.js'
 import { routinesFile } from './watch-routines-file.js'
 import { watchCheckinOn, lastFormDay, FORM_KEYS } from './daily-form.js'
 import type { ExerciseLike } from '../types/training.ts'
@@ -68,14 +68,14 @@ import type { MuscleEx } from '../types/library.ts'
 import type { ISODate, Millis } from '../types/model.ts'
 import type {
   LiveEntry, LiveSetRow, LiveWorkout, ReadySession, SideHalf, RestStep, RestTimer, RestUI, SetWhere, TickFields, WatchActive,
-  WatchAppActions, WatchBest, WatchBridgeLink, WatchClip, WatchEntry, WatchEvent, WatchLinkStatus, WatchProfile, WatchReady,
+  WatchAppActions, WatchBest, WatchCircuitCue, WatchBridgeLink, WatchClip, WatchEntry, WatchEvent, WatchLinkStatus, WatchProfile, WatchReady,
   WatchScreenActions, WatchSet, WatchSnapshot, WatchSnapshotSettings, WatchStore, WatchStreak,
 } from '../types/watch.ts'
 
 // A circuit's clock (lib/circuit.js, store/useCircuit.js), when one runs: its rests and its get
 // ready go to the watch as the rest it already counts down; the station on now is the current
 // exercise (`cur`). The watch apps have no screen for a circuit's work interval or its round, so
-// those stay on the phone. The store tells this module, rather than this module importing it.
+// those stay on the phone; the Apple Watch buzzes each step's start (circuitCues). The store tells this module, rather than this module importing it.
 let circuitRun: () => unknown = () => null
 const circuitListeners = new Set<() => void>()
 export function bindCircuitSource (get: unknown): void { circuitRun = typeof get === 'function' ? get as () => unknown : () => null }
@@ -87,6 +87,17 @@ export function watchRestTimer (timer: RestTimer | null, run: unknown = circuitR
   // taking the missing end for a Skip.
   if (cc) return cc.kind === 'rest' ? { endsAt: cc.endsAt, total: cc.total, ...(cc.paused ? { paused: true, left: cc.left } : {}) } : null
   return timer
+}
+
+/** When each coming step of a running circuit starts (phone clock), for the watch's buzzes:
+ *  work, rest, or the end. The watch plays them on its own, so they land with the phone locked.
+ *  Empty when paused, ended, or waiting on an open station (only a tap moves it on). */
+const CUE_WORDS = { work: () => 'work', rest: () => 'rest', end: () => 'end' }
+export function circuitCues (run: unknown, wid: string | null | undefined): WatchCircuitCue[] {
+  const r = run as { wid?: string | null } | null
+  if (!r || !wid || r.wid !== wid) return []
+  const c = lockCues(run, CUE_WORDS, () => '') as { at: number; title: WatchCircuitCue['phase']; cues: { dt: number; title: WatchCircuitCue['phase'] }[] } | null
+  return c ? [{ at: c.at, phase: c.title }, ...c.cues.map(q => ({ at: c.at + q.dt, phase: q.title }))] : []
 }
 
 /* ---------- one rest, wherever it is changed (watch-sync round, 1.4.5) ---------- */
@@ -472,7 +483,7 @@ const muscleNames = (entries: { id: string }[] | null | undefined): { muscleName
 }
 
 /** What the watch needs to run the session: plain data, no media (licence: text only). */
-export function buildSnapshot(S: WatchProfile | null | undefined, { timer = null, ready = null, activeAt = null, restAt = 0 }: { timer?: RestTimer | null; ready?: WatchReady | null; activeAt?: number | null; restAt?: number } = {}): WatchSnapshot {
+export function buildSnapshot(S: WatchProfile | null | undefined, { timer = null, ready = null, activeAt = null, restAt = 0, circuit = [] }: { timer?: RestTimer | null; ready?: WatchReady | null; activeAt?: number | null; restAt?: number; circuit?: WatchCircuitCue[] } = {}): WatchSnapshot {
   const A = S && S.active
   const unit = S && S.unit === 'lb' ? 'lb' : 'kg'
   const restSec = num(S && S.restSec) || 0
@@ -513,6 +524,8 @@ export function buildSnapshot(S: WatchProfile | null | undefined, { timer = null
       // The last thing done in it on the phone (#904): the watch's forgotten-workout clock
       // counts from it, so sets ticked on the phone keep the watch from ending the workout.
       ...(num(activeAt) ? { activeAt: num(activeAt)! } : {}),
+      // A running circuit's coming steps, for the watch's work / rest buzzes. Older watches ignore it.
+      ...(circuit.length ? { circuit } : {}),
     },
   }
 }
@@ -1339,7 +1352,7 @@ async function runLink (p: { WatchBridge: WatchBridgeLink }, { useStore, useUI }
       const prefs = isOn(S, 'watch') ? readWatchPrefs() : { ...readWatchPrefs(), enabled: false }
       // Settings → Apple Watch: off, the watch is told there is nothing (no workout, nothing ready).
       const snap: WatchSnapshot = prefs.enabled
-        ? buildSnapshot(S, { timer: watchRestTimer(useUI.getState().timer), ready: readyFor(S), activeAt: phoneActiveAt(S.active), restAt: restAtFor(S.active?.id) })
+        ? buildSnapshot(S, { timer: watchRestTimer(useUI.getState().timer), ready: readyFor(S), activeAt: phoneActiveAt(S.active), restAt: restAtFor(S.active?.id), circuit: circuitCues(circuitRun(), S.active?.id) })
         : { v: SNAPSHOT_VERSION, unit: S.unit === 'lb' ? 'lb' : 'kg', active: null, ready: null }
       // The phone's clock as it made this: each watch works out how far off its own clock is.
       snap.now = Date.now()

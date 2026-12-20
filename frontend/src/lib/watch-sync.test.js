@@ -383,3 +383,24 @@ describe('routines on the watch, by folder', () => {
     expect(r.others.map(x => x.name)).toEqual(['u'])
   })
 })
+
+describe('circuit buzzes', () => {
+  const st = { id: 'a', mode: 'time', sec: 20 }
+  it("books each coming step of this workout's circuit for the watch, end included", async () => {
+    const { circuitCues } = await import('./watch-sync.ts')
+    const { startRun, PREP_SEC } = await import('./circuit.js')
+    const run = startRun({ wid: 'w1', unit: [0], cfg: { mode: 'intervals', work: 20, rest: 10, rounds: 2 }, stations: [st] }, 0)
+    const p = PREP_SEC * 1000
+    expect(circuitCues(run, 'w1')).toEqual([
+      { at: p, phase: 'work' }, { at: p + 20_000, phase: 'rest' }, { at: p + 30_000, phase: 'work' }, { at: p + 50_000, phase: 'end' },
+    ])
+    expect(circuitCues(run, 'other')).toEqual([])
+    expect(circuitCues({ ...run, paused: 5 }, 'w1')).toEqual([])
+    expect(circuitCues(null, 'w1')).toEqual([])
+  })
+  it('rides in the snapshot only when there is one', () => {
+    const S = { unit: 'kg', active: { id: 'w1', name: 'C', cur: 0, entries: [] } }
+    expect(buildSnapshot(S).active).not.toHaveProperty('circuit')
+    expect(buildSnapshot(S, { circuit: [{ at: 1, phase: 'work' }] }).active.circuit).toEqual([{ at: 1, phase: 'work' }])
+  })
+})
