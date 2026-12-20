@@ -56,7 +56,7 @@ test('0085: the bar stays over the middle of the foot through the rep (5 cm)', (
     const palm = jointsAt(spec, t, 'wrist', [0, -0.08, 0]), foot = jointsAt(spec, t, 'ankle', [0, -0.08, 0.06])
     expect(Math.abs((palm.L.z + palm.R.z) / 2 - (foot.L.z + foot.R.z) / 2), `t ${t}`).toBeLessThan(0.05)
   }
-})
+}, 90_000) // poses the body 9 times: seconds here, 20+ s on a busy CI runner
 
 describe.each(specs.map(s => [s.id, s] as const))('spec %s', (id, spec) => {
   test('the id is a catalogue exercise', () => {
