@@ -82,8 +82,10 @@ describe('the calendar explains the streak', () => {
 })
 
 describe('missed and moved planned days', () => {
-  // Two weeks back: Push planned Mon and Wed, trained Mon, Wed missed; Thu was moved Push, trained.
-  const mon = plus(thisWeek, -14)
+  // Two weeks back (three when that week's Mon to Thu crosses a month end: the calendar shows one
+  // month): Push planned Mon and Wed, trained Mon, Wed missed; Thu was moved Push, trained.
+  const two = plus(thisWeek, -14)
+  const mon = two.slice(0, 7) === plus(two, 3).slice(0, 7) ? two : plus(two, -7)
   const planState = () => ({ ...seeded(), routines: [{ id: 'r1', name: 'Push', ex: [] }], week: { 1: ['r1'], 3: ['r1'] },
     dayPlan: { [plus(mon, 3)]: 'r1' },
     workouts: [...seeded().workouts, { id: 'p1', d: mon, start: 1, end: 2, name: 'Push', routineId: 'r1', entries: [] }, { id: 'p2', d: plus(mon, 3), start: 3, end: 4, name: 'Push', routineId: 'r1', entries: [] }] })
