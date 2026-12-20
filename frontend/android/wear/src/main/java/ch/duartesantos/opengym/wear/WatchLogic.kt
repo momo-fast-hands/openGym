@@ -818,3 +818,23 @@ fun nudge(v: Double, steps: Int, step: Double, lo: Double, hi: Double): Double {
     val idx = if (steps > 0) floor(k + 1e-9) + steps else kotlin.math.ceil(k - 1e-9) + steps
     return min(hi, max(lo, Math.round(idx * step * 100) / 100.0))
 }
+
+/**
+ * A circuit's buzzes on the wrist (the Apple Watch's WatchCore CircuitBuzz alike): the phone books
+ * when each coming step starts, and the watch plays each on its own clock, so they land with the
+ * phone locked. `off`: how far this watch's clock is ahead of the phone's (ms). A cue at the end of
+ * the rest the watch already counts down (`restEnd`, watch clock) is left out: that rest's end buzzes.
+ */
+object CircuitBuzz {
+    enum class Haptic { WORK, REST, END }
+
+    fun haptic(phase: String): Haptic? = when (phase) { "work" -> Haptic.WORK; "rest" -> Haptic.REST; "end" -> Haptic.END; else -> null }
+
+    /** The buzzes still to come: when (ms, watch clock) and which, in order. */
+    fun plan(cues: List<CircuitCue>?, off: Long, now: Long, restEnd: Long? = null): List<Pair<Long, Haptic>> =
+        (cues ?: emptyList()).mapNotNull { c ->
+            val at = c.at.toLong() + off
+            val h = haptic(c.phase)
+            if (at <= now || h == null || (restEnd != null && kotlin.math.abs(at - restEnd) < 1500)) null else at to h
+        }.sortedBy { it.first }
+}

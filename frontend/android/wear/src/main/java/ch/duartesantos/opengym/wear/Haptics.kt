@@ -89,6 +89,15 @@ object Haptics {
         try { v.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)) } catch (_: Exception) {}
     }
 
+    /** A circuit's work starts: two quick strong pulses, go. */
+    fun circuitWork(ctx: Context) = waveform(ctx, longArrayOf(0, 90, 80, 90), intArrayOf(0, 255, 0, 255))
+
+    /** A circuit's rest starts: one long, soft pulse, ease off. */
+    fun circuitRest(ctx: Context) = waveform(ctx, longArrayOf(0, 320), intArrayOf(0, 150))
+
+    /** The circuit is done: a rising pair, the medal's settle. */
+    fun circuitEnd(ctx: Context) = waveform(ctx, longArrayOf(0, 70, 110, 70), intArrayOf(0, 200, 0, 255))
+
     /** One beat of the rest's last 3 seconds: a heavy click, a tick is lost with the wrist down. */
     fun restCount(ctx: Context) = predefined(ctx, VibrationEffect.EFFECT_HEAVY_CLICK)
 }
